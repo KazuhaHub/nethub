@@ -43,3 +43,29 @@ func externalCaddy(config Config) []byte {
 }
 `, config.ConsoleHost, d, config.ConsoleHost, w, config.ConsoleHost))
 }
+
+// externalNGINX is included inside the operator's existing HTTPS server block.
+func externalNGINX(config Config) []byte {
+	web, device := config.originPorts()
+	var out bytes.Buffer
+	out.WriteString(`location = /healthz { return 404; }
+location ^~ /healthz/ { return 404; }
+location = /api/v1/frp { return 404; }
+location ^~ /api/v1/frp/ { return 404; }
+`)
+	for _, route := range []struct {
+		location string
+		port     uint16
+	}{{"^~ /api/v1/devices/", device}, {"/", web}} {
+		fmt.Fprintf(&out, `
+location %s {
+    access_log off;
+    proxy_set_header Host %s;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_pass http://127.0.0.1:%d;
+}
+`, route.location, config.ConsoleHost, route.port)
+	}
+	return out.Bytes()
+}
