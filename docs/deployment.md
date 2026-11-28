@@ -1,6 +1,6 @@
 # Deployment and operations
 
-The signed OPNsense Beta package is available for FreeBSD 15 amd64. Use a
+The signed [2026.48 release](https://github.com/KazuhaHub/nethub/releases/tag/v2026.48) is available for FreeBSD 15 amd64. Use a
 dedicated Linux test host and retain independent management access to the host
 and router. The [validation ledger](handoff/validation.md) records accepted
 source revisions and measurements. W5–W7, public-provider acceptance and the
@@ -310,6 +310,15 @@ verify what is installed:
 pkg install -r kazuhahub os-nethub-agent
 pkg query '%n %v %q' os-nethub-agent
 ```
+
+On a router already managed by another certificate service, check which name
+operators use for the Web GUI before enrollment. The NetHub plugin forwards to
+the configured local HTTPS GUI port, including a non-default port. Its managed
+certificate covers exactly the assigned NetHub hostname and is selected as the
+router's GUI certificate. A site certificate renewed independently for the
+same GUI can displace it, and selecting the NetHub certificate can break browser
+trust for the site's existing hostname. Choose a single GUI certificate owner
+and verify both the remote path and the site's independent recovery path.
 
 Enroll from **Services → NetHub Agent** with the console HTTPS address and
 a one-time token issued by the Web console. Keep a separate way to reach the router and verify that the console
