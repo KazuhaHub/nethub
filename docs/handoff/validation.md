@@ -6,6 +6,22 @@ continuation's later results come first; the handoff sections follow unchanged. 
 were terminal when reviewed. The numeric `source71`/`source72` directory names
 are evidence labels, not release versions.
 
+## Production enrollment over Tailscale, 2026-11-28
+
+A fresh OPNsense appliance on a NAT network installed os-nethub-agent 2026.48
+from the signed package repository. Its console hostname resolved to the
+production Tailscale address. Enrollment from the native plugin created one
+device. frpc logged a successful login and HTTPS proxy registration. The
+control plane acknowledged the appliance's scheduled health report. Rotation
+through the native plugin completed, and the relay accepted the new login and
+proxy registration.
+
+The inventory still showed the device offline with no relay observation.
+The production host received HTTP 401 from its frps admin API with no
+credentials. The same request from the authz network namespace timed out.
+The device reported GUI certificate issuance pending. Browser access, mobile
+access and public ingress remain unverified for this deployment.
+
 ## NetHub 2026.48 source and package release
 
 The automatically allocated UTC week version [2026.48][stable-release]
