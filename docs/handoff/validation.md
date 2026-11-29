@@ -29,6 +29,19 @@ the original device online and running. The relay observation advanced from
 00:51:31 to 00:51:36 and 00:51:46 UTC on November 29. Its GUI certificate
 remained pending throughout.
 
+On November 29 the original appliance resubmitted its bound CSR. The initial
+job had expired before its first lease and replay returned the failed job.
+After migration 32, the same device submission queued generation 2. The
+production timer advanced through HTTP-01 validation and issued it. The
+appliance staged the chain and reported that the assigned hostname was
+missing from its native Alternate Hostnames. After adding that exact name on
+the test appliance, the agent verified the native GUI and the console
+acknowledged installation at 01:16:48 UTC. The certificate is valid until
+2027-02-27 00:15:51 UTC. A normal console Open grant followed by a fresh
+Chrome session over Tailscale completed the router login with HTTPS
+verification enabled. This run exercised initial issuance and desktop GUI
+access. Renewal and mobile access require separate observations.
+
 ## NetHub 2026.48 source and package release
 
 The automatically allocated UTC week version [2026.48][stable-release]

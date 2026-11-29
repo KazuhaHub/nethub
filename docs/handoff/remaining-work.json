@@ -151,7 +151,7 @@
     {
       "id": "W7-9/router-package",
       "status": "partial",
-      "evidence_scope": "Disposable OPNsense VMs verified the signed public HTTPS catalog, installed and removed 0.0.19 and 0.0.21, and checked frpc 0.71.1. Public enrollment remains pending. The signed 0.0.23 package installed on the OPNsense test VM and enrolled into Beta 3 over Tailscale. The 2026.48 catalog and package have separate release verification.",
+      "evidence_scope": "Disposable OPNsense VMs verified the signed public HTTPS catalog, installed and removed 0.0.19 and 0.0.21, and checked frpc 0.71.1. Public enrollment remains pending. The signed 0.0.23 package installed on the OPNsense test VM and enrolled into Beta 3 over Tailscale. The signed 2026.48 package enrolled into production over Tailscale and completed a desktop GUI login with its Let’s Encrypt certificate.",
       "next_action": "Complete public enrollment and mobile remote GUI coverage with the formally published package and independent recovery access."
     },
     {
