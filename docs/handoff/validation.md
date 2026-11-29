@@ -22,6 +22,13 @@ credentials. The same request from the authz network namespace timed out.
 The device reported GUI certificate issuance pending. Browser access, mobile
 access and public ingress remain unverified for this deployment.
 
+After the operator allowed the authz container to reach the bridge gateway on
+TCP 7500, the same unauthenticated request from its network namespace returned
+HTTP 401. Three authenticated console inventory reads over Tailscale showed
+the original device online and running. The relay observation advanced from
+00:51:31 to 00:51:36 and 00:51:46 UTC on November 29. Its GUI certificate
+remained pending throughout.
+
 ## NetHub 2026.48 source and package release
 
 The automatically allocated UTC week version [2026.48][stable-release]
