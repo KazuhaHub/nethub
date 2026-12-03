@@ -228,7 +228,6 @@ export function SAMLProviders({
     <>
       <header className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE ACCESS</span>
           <h1>Identity providers</h1>
           <p className="muted">
             Connect a SAML provider for invited console accounts.

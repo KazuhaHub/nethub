@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { KeyRound, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, ApiError, type InvitationInfo, type Session } from "./api";
-import { Brand, ThemeButton } from "./app";
+import { AccountPage } from "./console-shell";
 import { validInvitationPassword } from "./invitation-safety";
 
 export function Invite({ takeToken }: { takeToken: () => string | null }) {
@@ -183,189 +182,143 @@ export function Invite({ takeToken }: { takeToken: () => string | null }) {
     }
   }
   return (
-    <div className="signin-shell">
-      <aside className="signin-story">
-        <Brand />
-        <div className="story-content">
-          <span className="eyebrow">WORKSPACE ACCESS</span>
-          <h1>
-            Join your
-            <br />
-            network console.
-          </h1>
-          <p>
-            Accept your administrator’s invitation
-            <br />
-            to manage your devices with NetHub.
+    <AccountPage title="Accept invitation" busy={loading || busy}>
+      {loading ? (
+        <p className="muted" role="status">
+          Checking your invitation…
+        </p>
+      ) : uncertain ? (
+        <div>
+          <p className="error-message" role="alert">
+            Account creation could not be confirmed. This page will not submit
+            the invitation again.
           </p>
+          <p className="muted">
+            Try signing in with the email and password you chose. If that fails,
+            ask your administrator to check your account and invitation.
+          </p>
+          <a href="/">Go to sign in</a>
         </div>
-        <span className="story-footer">
-          <ShieldCheck size={16} />
-          Self-hosted remote management
-        </span>
-      </aside>
-      <main className="signin-main">
-        <div className="signin-top">
-          <span className="mobile-brand">
-            <Brand />
-          </span>
-          <ThemeButton />
+      ) : !token ? (
+        <div>
+          <p className="error-message" role="alert">
+            Invitation unavailable
+          </p>
+          <p className="muted">
+            Reopen the original invitation link. If it was used, withdrawn or
+            expired, ask your administrator for help.
+          </p>
+          <a href="/">Go to sign in</a>
         </div>
-        <section className="signin-form-wrap" aria-busy={loading || busy}>
-          <span className="form-icon">
-            <KeyRound />
-          </span>
-          <h2>Accept invitation</h2>
-          {loading ? (
-            <p className="muted" role="status">
-              Checking your invitation…
-            </p>
-          ) : uncertain ? (
-            <div>
-              <p className="error-message" role="alert">
-                Account creation could not be confirmed. This page will not
-                submit the invitation again.
+      ) : !info ? (
+        <>
+          <p className="error-message" role="alert">
+            {error || "Invitation unavailable"}
+          </p>
+          <Button onClick={() => setRetry((value) => value + 1)}>
+            Check invitation again
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="muted">
+            Join as <strong>{info.email}</strong> with the{" "}
+            <strong>{info.role}</strong> role.
+          </p>
+          <p className="signin-note">
+            Expires {new Date(info.expires_at).toLocaleString()}.
+          </p>
+          {existing ? (
+            <div className="user-form">
+              <p>
+                You are signed in as {existing.user.email}. Sign out before
+                accepting this invitation.
               </p>
-              <p className="muted">
-                Try signing in with the email and password you chose. If that
-                fails, ask your administrator to check your account and
-                invitation.
-              </p>
-              <a href="/">Go to sign in</a>
-            </div>
-          ) : !token ? (
-            <div>
-              <p className="error-message" role="alert">
-                Invitation unavailable
-              </p>
-              <p className="muted">
-                Reopen the original invitation link. If it was used, withdrawn
-                or expired, ask your administrator for help.
-              </p>
-              <a href="/">Go to sign in</a>
-            </div>
-          ) : !info ? (
-            <>
-              <p className="error-message" role="alert">
-                {error || "Invitation unavailable"}
-              </p>
-              <Button onClick={() => setRetry((value) => value + 1)}>
-                Check invitation again
+              <Button disabled={busy} onClick={() => void logout()}>
+                {busy ? "Signing out…" : "Sign out to accept"}
               </Button>
-            </>
-          ) : (
-            <>
+            </div>
+          ) : info.password_allowed ? (
+            <form onSubmit={(event) => void accept(event)} aria-busy={busy}>
+              <div className="field">
+                <Label htmlFor="invite-password">New password</Label>
+                <Input
+                  id="invite-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  maxLength={1024}
+                  value={password}
+                  disabled={busy}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </div>
+              <div className="field">
+                <Label htmlFor="invite-confirm">Confirm password</Label>
+                <Input
+                  id="invite-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  maxLength={1024}
+                  value={confirm}
+                  disabled={busy}
+                  onChange={(event) => setConfirm(event.target.value)}
+                />
+              </div>
               <p className="muted">
-                Join as <strong>{info.email}</strong> with the{" "}
-                <strong>{info.role}</strong> role.
+                Use at least 15 characters. This creates a new account.
               </p>
-              <p className="signin-note">
-                Expires {new Date(info.expires_at).toLocaleString()}.
-              </p>
-              {existing ? (
-                <div className="user-form">
-                  <p>
-                    You are signed in as {existing.user.email}. Sign out before
-                    accepting this invitation.
-                  </p>
-                  <Button disabled={busy} onClick={() => void logout()}>
-                    {busy ? "Signing out…" : "Sign out to accept"}
-                  </Button>
-                </div>
-              ) : info.password_allowed ? (
-                <form onSubmit={(event) => void accept(event)} aria-busy={busy}>
-                  <div className="field">
-                    <Label htmlFor="invite-password">New password</Label>
-                    <Input
-                      id="invite-password"
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                      maxLength={1024}
-                      value={password}
-                      disabled={busy}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <Label htmlFor="invite-confirm">Confirm password</Label>
-                    <Input
-                      id="invite-confirm"
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                      maxLength={1024}
-                      value={confirm}
-                      disabled={busy}
-                      onChange={(event) => setConfirm(event.target.value)}
-                    />
-                  </div>
-                  <p className="muted">
-                    Use at least 15 characters. This creates a new account.
-                  </p>
-                  <Button
-                    className="signin-submit"
-                    type="submit"
-                    disabled={busy}
-                  >
-                    {busy ? "Creating account…" : "Create account"}
-                  </Button>
-                </form>
-              ) : (
-                <div>
-                  <p>SSO is required for this invitation.</p>
-                  {info.providers.filter(
-                    (p) => p.kind === "oidc" || p.kind === "saml",
-                  ).length === 0 && (
-                    <p className="muted">
-                      No available sign-in method. Ask your administrator for
-                      help.
-                    </p>
-                  )}
-                </div>
-              )}
-              {!existing &&
-                info.providers.some(
-                  (p) => p.kind === "oidc" || p.kind === "saml",
-                ) && (
-                  <div
-                    className="sso-choices"
-                    aria-label="SSO invitation claim"
-                  >
-                    <span className="sso-divider">
-                      {info.password_allowed
-                        ? "or use single sign-on"
-                        : "Use your invited identity"}
-                    </span>
-                    <p className="muted">
-                      Choose the account for {info.email} at your provider.
-                    </p>
-                    {info.providers
-                      .filter((p) => p.kind === "oidc" || p.kind === "saml")
-                      .map((provider) => (
-                        <Button
-                          key={provider.slug}
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => void sso(provider)}
-                        >
-                          Continue with {provider.display_name}
-                        </Button>
-                      ))}
-                  </div>
-                )}
-              {error && (
-                <p className="error-message" role="alert">
-                  {error}
+              <Button className="signin-submit" type="submit" disabled={busy}>
+                {busy ? "Creating account…" : "Create account"}
+              </Button>
+            </form>
+          ) : (
+            <div>
+              <p>SSO is required for this invitation.</p>
+              {info.providers.filter(
+                (p) => p.kind === "oidc" || p.kind === "saml",
+              ).length === 0 && (
+                <p className="muted">
+                  No available sign-in method. Ask your administrator for help.
                 </p>
               )}
-            </>
+            </div>
           )}
-        </section>
-        <footer className="signin-footer">
-          NetHub console<span>Private by deployment</span>
-        </footer>
-      </main>
-    </div>
+          {!existing &&
+            info.providers.some(
+              (p) => p.kind === "oidc" || p.kind === "saml",
+            ) && (
+              <div className="sso-choices" aria-label="SSO invitation claim">
+                <span className="sso-divider">
+                  {info.password_allowed
+                    ? "or use single sign-on"
+                    : "Use your invited identity"}
+                </span>
+                <p className="muted">
+                  Choose the account for {info.email} at your provider.
+                </p>
+                {info.providers
+                  .filter((p) => p.kind === "oidc" || p.kind === "saml")
+                  .map((provider) => (
+                    <Button
+                      key={provider.slug}
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void sso(provider)}
+                    >
+                      Continue with {provider.display_name}
+                    </Button>
+                  ))}
+              </div>
+            )}
+          {error && (
+            <p className="error-message" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </AccountPage>
   );
 }

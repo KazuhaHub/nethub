@@ -1,3 +1,4 @@
+import { AccountPage, Brand, ThemeButton } from "./console-shell";
 import {
   useCallback,
   useEffect,
@@ -11,16 +12,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  KeyRound,
+  Activity,
   LogOut,
-  Moon,
-  Network,
   Plus,
   RefreshCw,
   Router,
   Search,
   ShieldCheck,
-  Sun,
   Users as UsersIcon,
   Mail,
   Shield,
@@ -56,6 +54,7 @@ import { Traffic } from "./traffic";
 import { Audit } from "./audit";
 import {
   canOpenDevice,
+  accessBlocker,
   certificateLabel,
   deviceDestination,
 } from "./device-access";
@@ -159,6 +158,7 @@ function DeviceAccess({
       setDisconnecting(false);
     }
   }
+  const blocker = revoked ? "Enrollment revoked" : accessBlocker(device);
   const validGrant =
     !revoked &&
     grant &&
@@ -167,9 +167,8 @@ function DeviceAccess({
   return (
     <div className="device-access">
       <Button
-        variant="outline"
         size="sm"
-        disabled={pending || revoking || revoked || !canOpenDevice(device)}
+        disabled={pending || revoking || Boolean(blocker)}
         onClick={() => void openDevice()}
       >
         {pending ? "Opening…" : "Open"}
@@ -185,6 +184,7 @@ function DeviceAccess({
       >
         Revoke
       </Button>
+      {blocker && <p className="access-reason">{blocker}</p>}
       {revokedHere && (
         <p role="status">
           Revoked. Heartbeat disconnection may take time; existing browser
@@ -273,48 +273,6 @@ const message = (error: unknown) =>
   error instanceof Error
     ? error.message
     : "The request could not be completed.";
-export function Brand() {
-  return (
-    <span className="brand">
-      <span className="brand-symbol">
-        <Network aria-hidden="true" />
-      </span>
-      NetHub
-    </span>
-  );
-}
-
-export function ThemeButton() {
-  const [dark, setDark] = useState(() => {
-    try {
-      const saved = localStorage.getItem("nethub-theme");
-      return saved
-        ? saved === "dark"
-        : matchMedia("(prefers-color-scheme: dark)").matches;
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("nethub-theme", dark ? "dark" : "light");
-    } catch {
-      /* Theme persistence is optional. */
-    }
-  }, [dark]);
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setDark(!dark)}
-      aria-label={dark ? "Use light theme" : "Use dark theme"}
-    >
-      {dark ? <Sun /> : <Moon />}
-    </Button>
-  );
-}
-
 function SignIn({ onLogin }: { onLogin: (session: Session) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -385,116 +343,66 @@ function SignIn({ onLogin }: { onLogin: (session: Session) => void }) {
     }
   }
   return (
-    <div className="signin-shell">
-      <aside className="signin-story">
-        <Brand />
-        <div className="story-content">
-          <span className="eyebrow">YOUR NETWORK. WITHIN REACH.</span>
-          <h1>
-            A familiar way
-            <br />
-            back to your network.
-          </h1>
-          <p>
-            One console for your OPNsense firewalls.
-            <br />
-            Hosted by you. Connected on your terms.
+    <AccountPage title="Sign in to NetHub">
+      <form onSubmit={submit} aria-busy={busy}>
+        <div className="field">
+          <Label htmlFor="email">Email address</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            maxLength={320}
+            placeholder="you@example.com"
+            autoFocus
+          />
+        </div>
+        <div className="field">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            maxLength={1024}
+          />
+        </div>
+        {error && (
+          <p role="alert" className="error-message">
+            {error}
           </p>
-          <div className="network-art" aria-hidden="true">
-            <span className="art-console">
-              <Network />
-            </span>
-            <span className="art-line" />
-            <span className="art-router">
-              <Router />
-            </span>
-            <span className="art-dot" />
-          </div>
-        </div>
-        <span className="story-footer">
-          <ShieldCheck size={16} /> Self-hosted remote management
-        </span>
-      </aside>
-      <main className="signin-main">
-        <div className="signin-top">
-          <span className="mobile-brand">
-            <Brand />
-          </span>
-          <ThemeButton />
-        </div>
-        <section className="signin-form-wrap">
-          <span className="form-icon">
-            <KeyRound />
-          </span>
-          <h2>Sign in to NetHub</h2>
-          <p className="muted">Use your console account to continue.</p>
-          <form onSubmit={submit} aria-busy={busy}>
-            <div className="field">
-              <Label htmlFor="email">Email address</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                maxLength={320}
-                placeholder="you@example.com"
-                autoFocus
-              />
-            </div>
-            <div className="field">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                maxLength={1024}
-              />
-            </div>
-            {error && (
-              <p role="alert" className="error-message">
-                {error}
-              </p>
-            )}
-            <Button className="signin-submit" disabled={busy} type="submit">
-              {busy ? "Signing in…" : "Sign in"}
-              <ArrowRight />
+        )}
+        <Button className="signin-submit" disabled={busy} type="submit">
+          {busy ? "Signing in…" : "Sign in"}
+          <ArrowRight />
+        </Button>
+      </form>
+      {providers.length > 0 && (
+        <div className="sso-choices" aria-label="SSO sign-in">
+          <span className="sso-divider">or use single sign-on</span>
+          {providers.map((provider) => (
+            <Button
+              key={`${provider.protocol}:${provider.slug}`}
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void sso(provider)}
+            >
+              Continue with {provider.display_name}
             </Button>
-          </form>
-          {providers.length > 0 && (
-            <div className="sso-choices" aria-label="SSO sign-in">
-              <span className="sso-divider">or use single sign-on</span>
-              {providers.map((provider) => (
-                <Button
-                  key={`${provider.protocol}:${provider.slug}`}
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void sso(provider)}
-                >
-                  Continue with {provider.display_name}
-                </Button>
-              ))}
-            </div>
-          )}
-          {ssoError && (
-            <p className="signin-note" role="status">
-              {ssoError}
-            </p>
-          )}
-          <p className="signin-note">
-            Access is managed by your instance administrator.
-          </p>
-        </section>
-        <footer className="signin-footer">
-          NetHub console<span>Private by deployment</span>
-        </footer>
-      </main>
-    </div>
+          ))}
+        </div>
+      )}
+      {ssoError && (
+        <p className="signin-note" role="status">
+          {ssoError}
+        </p>
+      )}
+    </AccountPage>
   );
 }
 
@@ -589,8 +497,9 @@ function EnrollmentDialog({
   return (
     <NativeDialog open={open} title="Add a device" onClose={dismiss}>
       <p className="muted dialog-description">
-        Generate an enrollment token for your OPNsense NetHub plugin. It belongs
-        to your account and can be used once.
+        On your OPNsense router, open Services → NetHub Agent → Enrollment.
+        Enter the console address and one-time token there, then return to
+        Devices to check the tunnel.
       </p>
       {expired && (
         <p role="status" className="notice">
@@ -644,10 +553,6 @@ function EnrollmentDialog({
         </>
       ) : (
         <div className="token-placeholder">
-          <span className="form-icon">
-            <KeyRound />
-          </span>
-          <strong>Ready when your firewall is.</strong>
           <p className="muted">
             The token expires after 15 minutes.
             <br />
@@ -737,9 +642,7 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
     <>
       <header className="page-heading">
         <div>
-          <span className="eyebrow">NETWORK INVENTORY</span>
           <h1>Devices</h1>
-          <p className="muted">Your firewalls, wherever you need them.</p>
         </div>
         <Button onClick={() => setOpen(true)}>
           <Plus />
@@ -796,7 +699,7 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
         </section>
       )}
       <section
-        className="device-panel"
+        className="device-panel router-inventory"
         aria-label="Device inventory"
         aria-busy={loading}
       >
@@ -850,7 +753,7 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
             <RefreshCw className="spinning" />
             <p>Loading devices…</p>
           </div>
-        ) : !visible.length ? (
+        ) : error && !page.items.length ? null : !visible.length ? (
           <div className="empty-state">
             <span className="empty-icon">
               <Router />
@@ -858,19 +761,13 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
             <h2>
               {search || status !== "all"
                 ? "No matching devices"
-                : "Your network starts here"}
+                : "No devices enrolled"}
             </h2>
             <p className="muted">
               {search || status !== "all"
                 ? "Try another filter or search on this page."
-                : "Add your first OPNsense firewall with a one-time enrollment token."}
+                : "Use Add device to connect an OPNsense router through its NetHub Agent plugin."}
             </p>
-            {!search && status === "all" && !error && (
-              <Button variant="outline" onClick={() => setOpen(true)}>
-                <Plus />
-                Add your first device
-              </Button>
-            )}
           </div>
         ) : (
           <div className="table-region" tabIndex={0} aria-label="Device table">
@@ -878,11 +775,10 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Device</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>Tunnel / last seen</TableHead>
                   <TableHead>Owner</TableHead>
-                  <TableHead>Last seen</TableHead>
                   <TableHead>GUI certificate</TableHead>
-                  <TableHead>Access</TableHead>
+                  <TableHead>Remote access</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -918,16 +814,16 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
                             ? "Recently online"
                             : "Offline"}
                       </span>
+                      <span className="device-domain">
+                        {device.last_seen_at
+                          ? new Date(device.last_seen_at).toLocaleString()
+                          : "Not observed"}
+                      </span>
                     </TableCell>
-                    <TableCell className="owner-cell">
+                    <TableCell data-label="Owner" className="owner-cell">
                       {device.owner.email}
                     </TableCell>
-                    <TableCell>
-                      {device.last_seen_at
-                        ? new Date(device.last_seen_at).toLocaleString()
-                        : "Not observed"}
-                    </TableCell>
-                    <TableCell>
+                    <TableCell data-label="GUI certificate">
                       {certificateLabel(device)}
                       {device.gui_certificate?.valid_until && (
                         <p className="muted">
@@ -981,14 +877,18 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </footer>
       </section>
-      <p className="observation-note">
-        Online reflects a recent tunnel observation. This list updates
-        automatically while visible. Certificate status is reported by the
-        device; your browser verifies the connection. Open allows your current
-        network for 30 minutes. Click again to renew, or after changing
-        networks. The router still requires its own login. Others may share your
-        public IP (CGNAT); IPv4 and IPv6 routes may use different addresses.
-      </p>
+      <details className="observation-note">
+        <summary>How remote access works</summary>
+        <p>
+          Online reflects a recent tunnel observation. This list updates
+          automatically while visible. Certificate status is reported by the
+          device; your browser verifies the connection. Open allows your current
+          network for 30 minutes. Click again to renew, or after changing
+          networks. The router still requires its own login. Others may share
+          your public IP (CGNAT); IPv4 and IPv6 routes may use different
+          addresses.
+        </p>
+      </details>
       <EnrollmentDialog
         open={open}
         close={() => {
@@ -1090,7 +990,7 @@ export function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <Brand />
-        <div className="workspace-label">WORKSPACE</div>
+
         <nav aria-label="Main navigation">
           <a
             href="/"
@@ -1119,7 +1019,7 @@ export function App() {
           )}
           {session.user.role === "admin" && (
             <a href="/traffic" aria-current={trafficView ? "page" : undefined}>
-              <Router size={18} /> Traffic
+              <Activity size={18} /> Traffic
             </a>
           )}
           {session.user.role === "admin" && (
@@ -1133,8 +1033,6 @@ export function App() {
           )}
         </nav>
         <div className="sidebar-footer">
-          <span className="sidebar-dot" />
-          Self-hosted instance
           <a
             href="/third-party-licenses.txt"
             target="_blank"
@@ -1218,9 +1116,6 @@ export function App() {
             <Devices isAdmin={session.user.role === "admin"} />
           )}
         </main>
-        <footer className="workspace-footer">
-          NetHub<span>Self-hosted remote management</span>
-        </footer>
       </div>
     </div>
   );

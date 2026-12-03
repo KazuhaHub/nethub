@@ -173,7 +173,6 @@ export function Traffic({
     <>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">RELAY USAGE</div>
           <h1>Traffic</h1>
           <p>
             Monthly estimates across your workspace. Warnings never restrict

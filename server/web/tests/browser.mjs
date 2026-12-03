@@ -146,9 +146,7 @@ try {
     assert.fail("Fixture login did not recover after Retry-After");
   }
   await login();
-  await page
-    .getByRole("heading", { name: "Your network starts here" })
-    .waitFor();
+  await page.getByRole("heading", { name: "No devices enrolled" }).waitFor();
   await page.screenshot({
     path: join(evidence, "devices-empty.png"),
     fullPage: true,
@@ -259,6 +257,10 @@ try {
     await lab.getByRole("button", { name: "Open", exact: true }).isDisabled(),
     true,
   );
+  await lab
+    .locator(".access-reason")
+    .filter({ hasText: "Awaiting installation report" })
+    .waitFor();
   let opens = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/open")) opens++;
