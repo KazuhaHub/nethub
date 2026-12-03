@@ -139,7 +139,8 @@ def digest(path):
 
 
 def supported_platform(version):
-    match = re.fullmatch(r'26\.7\.([1-9][0-9]*)(?:_([1-9][0-9]*))?', version)
+    # OPNsense marks hotfixes as _N up to 26.7.9 and as pN from 26.7.10p1.
+    match = re.fullmatch(r'26\.7\.([1-9][0-9]*)(?:[_p]([1-9][0-9]*))?', version)
     return match is not None and (int(match[1]) > 1 or match[2] is not None)
 
 
