@@ -20,10 +20,11 @@ Initial limits are a 120-second lease and two-hour immutable job deadline, three
 expired-lease recoveries, five transient failures and sixty pending observations.
 Transient retries use bounded exponential backoff; ordinary pending observations
 wait thirty seconds without consuming the failure budget. Policy failures and
-indeterminate order creation are terminal. A terminal initial enqueue returns
-the same job. Renewal admission authorizes another generation only from an issued
-generation that has reached its database renewal time; terminal recovery still
-requires operator review rather than resetting counters silently.
+indeterminate order creation are terminal. If the initial issuance window expires
+before the first lease, resubmitting the bound CSR queues one successor and
+retains the expired job. Further submissions return that successor. Expired
+work that acquired a lease requires operator review. After a certificate has
+been issued, the database renewal time controls admission of the next generation.
 
 `DecodeSnapshot` independently checks the host's trusted device suffix/exclusions,
 canonical identity/timing/budget fields, immutable public key, original CSR hash,

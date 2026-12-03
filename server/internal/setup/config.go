@@ -17,6 +17,7 @@ const BackupPhrase = "I HAVE VERIFIED THE NETHUB SECRET BACKUP"
 
 type Config struct {
 	ConsoleHost        string   `json:"console_host"`
+	RelayHost          string   `json:"relay_host,omitempty"`
 	DeviceDomain       string   `json:"device_domain"`
 	SourceDirectory    string   `json:"source_directory"`
 	NetworkSubnet      string   `json:"network_subnet"`
@@ -31,6 +32,15 @@ type Config struct {
 func sameConfig(a, b Config) bool { return reflect.DeepEqual(a, b) }
 
 func (c Config) externalProxy() bool { return c.ProxyMode == "external" }
+
+// relayAddress is the agent's dial target. Relay TLS continues to authenticate
+// the deployment's existing ConsoleHost identity against the enrollment CA.
+func (c Config) relayAddress() string {
+	if c.RelayHost != "" {
+		return c.RelayHost
+	}
+	return c.ConsoleHost
+}
 
 func (c Config) originPorts() (uint16, uint16) {
 	w, d := c.WebPort, c.DevicePort
@@ -85,7 +95,7 @@ func validateIdentity(config Config) error {
 			}
 		}
 	}
-	for _, host := range []string{config.ConsoleHost, config.DeviceDomain} {
+	for _, host := range []string{config.ConsoleHost, config.DeviceDomain, config.relayAddress()} {
 		if host != strings.ToLower(host) || len(host) > 240 || !strings.Contains(host, ".") {
 			return errors.New("use lowercase DNS names without ports, paths, or wildcards")
 		}
@@ -100,6 +110,9 @@ func validateIdentity(config Config) error {
 	}
 	if config.ConsoleHost == config.DeviceDomain || strings.HasSuffix(config.ConsoleHost, "."+config.DeviceDomain) {
 		return errors.New("the console hostname must be outside the device wildcard domain")
+	}
+	if config.RelayHost == config.DeviceDomain || strings.HasSuffix(config.RelayHost, "."+config.DeviceDomain) {
+		return errors.New("the relay hostname must be outside the device wildcard domain")
 	}
 	prefix, err := netip.ParsePrefix(config.NetworkSubnet)
 	if err != nil || !prefix.Addr().Is4() || prefix.Bits() != 24 || prefix.Masked() != prefix || !prefix.Addr().IsPrivate() {

@@ -6,6 +6,42 @@ continuation's later results come first; the handoff sections follow unchanged. 
 were terminal when reviewed. The numeric `source71`/`source72` directory names
 are evidence labels, not release versions.
 
+## Production enrollment over Tailscale, 2026-11-28
+
+A fresh OPNsense appliance on a NAT network installed os-nethub-agent 2026.48
+from the signed package repository. Its console hostname resolved to the
+production Tailscale address. Enrollment from the native plugin created one
+device. frpc logged a successful login and HTTPS proxy registration. The
+control plane acknowledged the appliance's scheduled health report. Rotation
+through the native plugin completed, and the relay accepted the new login and
+proxy registration.
+
+The inventory still showed the device offline with no relay observation.
+The production host received HTTP 401 from its frps admin API with no
+credentials. The same request from the authz network namespace timed out.
+The device reported GUI certificate issuance pending. Browser access, mobile
+access and public ingress remain unverified for this deployment.
+
+After the operator allowed the authz container to reach the bridge gateway on
+TCP 7500, the same unauthenticated request from its network namespace returned
+HTTP 401. Three authenticated console inventory reads over Tailscale showed
+the original device online and running. The relay observation advanced from
+00:51:31 to 00:51:36 and 00:51:46 UTC on November 29. Its GUI certificate
+remained pending throughout.
+
+On November 29 the original appliance resubmitted its bound CSR. The initial
+job had expired before its first lease and replay returned the failed job.
+After migration 32, the same device submission queued generation 2. The
+production timer advanced through HTTP-01 validation and issued it. The
+appliance staged the chain and reported that the assigned hostname was
+missing from its native Alternate Hostnames. After adding that exact name on
+the test appliance, the agent verified the native GUI and the console
+acknowledged installation at 01:16:48 UTC. The certificate is valid until
+2027-02-27 00:15:51 UTC. A normal console Open grant followed by a fresh
+Chrome session over Tailscale completed the router login with HTTPS
+verification enabled. This run exercised initial issuance and desktop GUI
+access. Renewal and mobile access require separate observations.
+
 ## NetHub 2026.48 source and package release
 
 The automatically allocated UTC week version [2026.48][stable-release]

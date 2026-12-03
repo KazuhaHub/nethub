@@ -119,6 +119,31 @@ func testGUIJobs(t *testing.T, f *enrollmentFixture, web *sql.DB, tenantA, tenan
 		t.Helper()
 		return adapter.Release(f.ctx, *work, reason) == nil
 	}
+	t.Run("resubmit_after_unstarted_expiry", func(t *testing.T) {
+		a, c, request := newRequest(tenantA)
+		var expired string
+		err := f.owner.QueryRowContext(f.ctx, `INSERT INTO gui_certificate_jobs
+			(tenant_id,device_id,request_id,created_at,deadline)
+			VALUES($1,$2,$3,now()-interval '3 hours',now()-interval '1 hour') RETURNING id`,
+			tenantA, a.ID, request.ID).Scan(&expired)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if claim() != nil {
+			t.Fatal("expired job was leased")
+		}
+		next, err := queue.Enqueue(f.ctx, c, a.ID)
+		if err != nil || next == expired {
+			t.Fatal("expired unstarted job did not get a successor", err)
+		}
+		again, err := queue.Enqueue(f.ctx, c, a.ID)
+		if err != nil || again != next {
+			t.Fatal("duplicate successor after CSR replay", err)
+		}
+		if _, err = f.owner.ExecContext(f.ctx, `UPDATE devices SET revoked=true,revoked_at=now() WHERE id=$1`, a.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
 	a, c, request := newRequest(tenantA)
 	var group sync.WaitGroup
 	ids := make(chan string, 8)

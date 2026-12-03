@@ -13,6 +13,7 @@ func TestExternalProxyBundle(t *testing.T) {
 	config := fixtureConfig(t)
 	config.ProxyMode = "external"
 	config.WebPort, config.DevicePort = 28080, 28081
+	config.RelayHost = "relay.example.com"
 	directory, err := Generate(filepath.Join(t.TempDir(), "external"), config)
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +56,12 @@ func TestExternalProxyBundle(t *testing.T) {
 		if len(s.Ports) != index+1 || s.Ports[index].HostIP != "127.0.0.1" || s.Ports[index].Published != port {
 			t.Fatal("origin published beyond loopback or wrong port")
 		}
+		if name == "nethub-authz" {
+			args := strings.Join(s.Command, " ")
+			if !strings.Contains(args, "--relay-addr relay.example.com --relay-server-name console.example.com ") {
+				t.Fatal("enrollment relay endpoint and TLS identity not configured independently")
+			}
+		}
 		trusted := ""
 		for i, v := range s.Command {
 			if v == "--trusted-proxy" {
@@ -73,6 +80,13 @@ func TestExternalProxyBundle(t *testing.T) {
 		if !strings.Contains(string(sample), value) {
 			t.Fatal("external proxy sample lacks required routing/trust")
 		}
+	}
+	nginx, err := os.ReadFile(filepath.Join(directory, "external-nginx.conf.example"))
+	if err != nil || !bytes.Equal(nginx, externalNGINX(config)) ||
+		!strings.Contains(string(nginx), "proxy_pass http://127.0.0.1:28081;") ||
+		!strings.Contains(string(nginx), "proxy_pass http://127.0.0.1:28080;") ||
+		strings.Count(string(nginx), "proxy_set_header Host console.example.com;") != 2 {
+		t.Fatal("generated NGINX routes do not match the configured origins")
 	}
 	manifest, err := Load(directory)
 	if err != nil || !manifest.Config.externalProxy() {

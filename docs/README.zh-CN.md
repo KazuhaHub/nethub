@@ -11,13 +11,13 @@ Ubuntu 交接快照见 [HANDOFF.md](../HANDOFF.md)，其中记录交接时的验
 
 面向开源路由器和防火墙的自托管远程访问与设备管理工具。首先支持 OPNsense，架构上为 OpenWrt 和 VyOS 留了位置。
 
-**状态：Beta 签名包已发布，W7 验收进行中。** [OPNsense 正式包源](https://kazuhahub.github.io/OPNsense-repo/)提供 FreeBSD 15 amd64 的 Beta 包。控制面和插件已有范围明确的验收记录。公网运维、移动端和生产验收仍待完成。详见[项目状态](#项目状态)。
+**状态：2026.48 签名包已发布，W7 验收进行中。** [OPNsense 正式包源](https://kazuhahub.github.io/OPNsense-repo/)提供 FreeBSD 15 amd64 的签名包。控制面和插件已有范围明确的验收记录。公网运维、移动端和生产验收仍待完成。详见[项目状态](#项目状态)。
 
 **自己部署之前，你需要：**
 
 - 一个能自己管理 DNS 的域名；
 - 一条**泛解析记录**（`*.router.example.com` → 中继服务器的公网 IP）；
-- 一台能从公网访问的中继服务器，开放 **80/443**、**7000**、**8443**；80 端口用于设备 GUI 证书的 HTTP-01 验证。
+- 一台能从公网访问的中继服务器，可访问 TCP **443**、**7000**、**8443**。HTTP-01 另需开放 **80**。使用外部控制台证书和[手动 DNS-01](../server/internal/guiissuer/HOST.md#manual-dns-validation-for-private-ingress) 时可以关闭公网 80。
 
 没有托管版，也没有绕过这些前提的捷径。完整清单见[部署前提](#部署前提)。
 

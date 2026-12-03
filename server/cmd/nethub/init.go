@@ -24,6 +24,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	backup := flags.String("backup-directory", "", "New separate backup directory, preferably on protected external storage")
 	source := flags.String("source-directory", ".", "NetHub source checkout containing deploy/Dockerfile")
 	console := flags.String("console-host", "", "Console DNS hostname outside the device wildcard")
+	relay := flags.String("relay-host", "", "Agent TCP relay DNS hostname (defaults to the console hostname)")
 	device := flags.String("device-domain", "", "Device DNS base without wildcard")
 	subnet := flags.String("network-subnet", "172.30.87.0/24", "Unused private IPv4 /24 for Caddy and the web network")
 	proxyMode := flags.String("proxy-mode", "bundled", "bundled Caddy or external host reverse proxy")
@@ -95,9 +96,13 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Invalid source directory")
 		return 2
 	}
-	config := setup.Config{ConsoleHost: *console, DeviceDomain: *device, SourceDirectory: absSource, NetworkSubnet: *subnet,
+	config := setup.Config{ConsoleHost: *console, DeviceDomain: *device, RelayHost: *relay, SourceDirectory: absSource, NetworkSubnet: *subnet,
 		ProxyMode: *proxyMode, WebPort: uint16(*webPort), DevicePort: uint16(*devicePort), RelayHookPort: uint16(*hookPort), AnomalyActionLimit: *anomalyActionLimit, OIDCPrivateHosts: oidcHosts}
 	if *resume {
+		if *relay != "" && *relay != previous.Config.RelayHost {
+			fmt.Fprintln(stderr, "Resume cannot replace the saved relay hostname")
+			return 2
+		}
 		if *hookPort != 0 && uint16(*hookPort) != previous.Config.RelayHookPort {
 			fmt.Fprintln(stderr, "Resume cannot replace the saved relay hook port")
 			return 2
@@ -174,7 +179,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "Offline preparation only: verify DNS, public TLS, and external reachability before claiming deployment readiness.")
 	}
 	if config.ProxyMode == "external" {
-		fmt.Fprintln(stdout, "Install external-Caddyfile.example or equivalent routing in the existing host HTTPS proxy; it owns console certificates. Origins bind only to loopback and require Docker Engine 28 or newer.")
+		fmt.Fprintln(stdout, "Install the routes from external-Caddyfile.example or external-nginx.conf.example in the existing host HTTPS proxy; it owns console certificates. Origins bind only to loopback and require Docker Engine 28 or newer.")
 	}
 	fmt.Fprintln(stdout, "Appliance enrollment and automated certificate lifecycle acceptance remain unfinished.")
 	return 0

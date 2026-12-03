@@ -109,15 +109,17 @@ func TestGenerateBackupAndNonOverwrite(t *testing.T) {
 func TestConfigAndManifestBoundaries(t *testing.T) {
 	valid := fixtureConfig(t)
 	for name, change := range map[string]func(*Config){
-		"same domain":            func(c *Config) { c.ConsoleHost = c.DeviceDomain },
-		"console under wildcard": func(c *Config) { c.ConsoleHost = "console." + c.DeviceDomain },
-		"injection":              func(c *Config) { c.ConsoleHost = "console.example.com\nreverse_proxy evil" },
-		"wildcard":               func(c *Config) { c.DeviceDomain = "*.example.com" },
-		"IP":                     func(c *Config) { c.DeviceDomain = "192.0.2.1" },
-		"public subnet":          func(c *Config) { c.NetworkSubnet = "192.0.2.0/24" },
-		"large subnet":           func(c *Config) { c.NetworkSubnet = "172.30.0.0/16" },
-		"unaligned subnet":       func(c *Config) { c.NetworkSubnet = "172.30.87.2/24" },
-		"missing source":         func(c *Config) { c.SourceDirectory = "relative" },
+		"same domain":              func(c *Config) { c.ConsoleHost = c.DeviceDomain },
+		"console under wildcard":   func(c *Config) { c.ConsoleHost = "console." + c.DeviceDomain },
+		"injection":                func(c *Config) { c.ConsoleHost = "console.example.com\nreverse_proxy evil" },
+		"wildcard":                 func(c *Config) { c.DeviceDomain = "*.example.com" },
+		"IP":                       func(c *Config) { c.DeviceDomain = "192.0.2.1" },
+		"relay wildcard collision": func(c *Config) { c.RelayHost = "relay." + c.DeviceDomain },
+		"relay port in hostname":   func(c *Config) { c.RelayHost = "relay.example.com:7000" },
+		"public subnet":            func(c *Config) { c.NetworkSubnet = "192.0.2.0/24" },
+		"large subnet":             func(c *Config) { c.NetworkSubnet = "172.30.0.0/16" },
+		"unaligned subnet":         func(c *Config) { c.NetworkSubnet = "172.30.87.2/24" },
+		"missing source":           func(c *Config) { c.SourceDirectory = "relative" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := valid

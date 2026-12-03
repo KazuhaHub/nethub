@@ -20,12 +20,22 @@ origin remains HTTPS, including secure cookies and same-origin request checks.
 This choice does not change the relay's required TLS listener on 7000 or TLS
 passthrough on 8443.
 
-Device GUI certificate HTTP-01 validation also needs a separate public TCP-80
+When the HTTPS console and the agent TCP endpoint use different DNS records,
+set `--relay-host relay.example.com` during initialization. The relay record
+must resolve directly to the TCP 7000 listener. Device wildcard records must
+reach the SNI passthrough listener on 8443. The enrollment response uses the
+relay hostname as its dial target and the console hostname as its pinned relay
+TLS identity. Omitting the flag uses the console hostname for both. With a
+separate relay name, `--expected-address` checks the relay name and two random
+device names against the ingress address and verifies the console name resolves.
+A separate HTTPS proxy must preserve the real client source for Open grants.
+
+Deployments using device GUI certificate HTTP-01 validation also need a separate public TCP-80
 challenge route. The console proxy examples below do not install that route or
 provision the protected issuer. Follow [certificate ingress and lifecycle](../docs/certificate-automation.md):
 serve only the bounded public challenge material for the exact host/token, return
 404 for unmatched or expired requests, and never mount issuer private state in the
-public proxy. Keep device GUI TLS on the passthrough route.
+public proxy. Keep device GUI TLS on the passthrough route. For private ingress the protected issuer also supports [manual DNS-01](../server/internal/guiissuer/HOST.md#manual-dns-validation-for-private-ingress), which requires an operator to publish the TXT record for each challenge, including renewals.
 
 Use Linux Docker Engine 28 or newer with the default NAT bridge behavior. Docker
 documents a localhost-publication isolation issue in older releases; do not use
@@ -41,30 +51,14 @@ listeners, certificate issuance, renewal and reload. A proxy in an unrelated
 container cannot reach the host's loopback origins; this configuration does not
 support that topology by opening origin ports publicly.
 
-For NGINX/OpenResty, use the equivalent locations inside the existing HTTPS
-server. Retain its certificate and renewal configuration. Adjust loopback ports
-if initialization used alternatives:
-
-```nginx
-location = /healthz { return 404; }
-location ^~ /healthz/ { return 404; }
-location = /api/v1/frp { return 404; }
-location ^~ /api/v1/frp/ { return 404; }
-
-location ^~ /api/v1/devices/ {
-    proxy_set_header Host console.example.com;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_pass http://127.0.0.1:18081;
-}
-
-location / {
-    proxy_set_header Host console.example.com;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_pass http://127.0.0.1:18080;
-}
-```
+For NGINX/OpenResty, fresh bundles include `external-nginx.conf.example` with
+the configured console hostname and both selected loopback ports. Include its
+locations inside the existing console HTTPS server block. Replace any existing
+catch-all `location /` for that vhost and review more-specific and regex
+locations that could intercept NetHub routes. Keep the site's certificate and
+renewal configuration. The generated proxy locations disable access logs to keep
+SSO callback queries out of normal access logs. Check the merged configuration
+with the host's NGINX configuration test before reloading.
 
 Overwrite client-supplied forwarding headers at the public proxy. The generated
 web/authz commands trust exactly the deployment edge gateway `/32`, which is the
