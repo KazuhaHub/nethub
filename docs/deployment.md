@@ -1,6 +1,6 @@
 # Deployment and operations
 
-The signed OPNsense Beta package is available for FreeBSD 15 amd64. Use a
+The signed [2026.48 release](https://github.com/KazuhaHub/nethub/releases/tag/v2026.48) is available for FreeBSD 15 amd64. Use a
 dedicated Linux test host and retain independent management access to the host
 and router. The [validation ledger](handoff/validation.md) records accepted
 source revisions and measurements. W5–W7, public-provider acceptance and the
@@ -311,6 +311,15 @@ pkg install -r kazuhahub os-nethub-agent
 pkg query '%n %v %q' os-nethub-agent
 ```
 
+On a router already managed by another certificate service, check which name
+operators use for the Web GUI before enrollment. The NetHub plugin forwards to
+the configured local HTTPS GUI port, including a non-default port. Its managed
+certificate covers exactly the assigned NetHub hostname and is selected as the
+router's GUI certificate. A site certificate renewed independently for the
+same GUI can displace it, and selecting the NetHub certificate can break browser
+trust for the site's existing hostname. Choose a single GUI certificate owner
+and verify both the remote path and the site's independent recovery path.
+
 Enroll from **Services → NetHub Agent** with the console HTTPS address and
 a one-time token issued by the Web console. Keep a separate way to reach the router and verify that the console
 reports the enrolled device online.
@@ -367,6 +376,7 @@ procedure or durable encrypted off-host custody.
 | Initialization or doctor rejects a file      | Preserve the directory and diagnostic. Correct the named ownership/backup problem; do not relax private modes or regenerate keys.                                                                                 |
 | Web/authz stays unhealthy                    | Inspect the owned service's health and migration result with `docker compose ps` and scoped logs. Keep secrets and raw diagnostics private; do not publish a whole bundle.                                        |
 | Console works, router does not               | Check current relay observation, device certificate state and explicit Open. After changing networks, renew Open; different IPv4/IPv6 or shared-NAT sources can affect the grant.                                 |
+| Device reports running but inventory stays offline | Check the frps admin API from the authz container network namespace. An unauthenticated request to the configured admin origin at `/api/proxy/https` should receive HTTP 401. If the host gets 401 and the container times out, check the Docker bridge input policy for the authz source and gateway destination. |
 | Tunnel drops during authz maintenance        | Restore the approved authz configuration and private callback path; verify health before reconnect testing. Do not expose the hook/admin API publicly.                                                            |
 | SSO fails                                    | Retain local-admin recovery. Check the provider's enabled state, exact callback/entity addresses, trusted metadata or OIDC discovery and invitation restriction. Do not log assertions, tokens or client secrets. |
 | Existing deployment needs an upgrade/restore | Preserve its files, volumes and receipts. Use the reviewed operation-specific procedure; a fresh `init` is not an in-place migration.                                                                             |

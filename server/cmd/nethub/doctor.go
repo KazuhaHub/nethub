@@ -252,7 +252,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err.Error())
 			return 1
 		}
-		fmt.Fprintln(stdout, "Console and random wildcard DNS probes passed")
+		fmt.Fprintln(stdout, "Console, relay and random wildcard DNS probes passed")
 	}
 	if *publicTLS {
 		manifest, err := setup.Load(*directory)

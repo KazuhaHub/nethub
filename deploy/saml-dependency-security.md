@@ -56,8 +56,17 @@ nil-pointer repair. Official module version v0.6.3 is tagged at
 [PR #37](https://github.com/KazuhaHub/authcore/pull/37) removes the fork, adapts
 RelayState escaping and verifies modern encrypted assertions plus default
 RSA1_5 refusal. Its local SAML tests and hosted compiler/race/API checks passed,
-but actual govulncheck still reports called GO-2026-6909 for v0.6.3 without a
+but the original govulncheck run reported called GO-2026-6909 for v0.6.3 without a
 fixed version. JSON scan mode exited zero despite that finding. The candidate
 remains a draft; it is not adopted here, and no advisory exception was added.
 The scan's advisory status and the independent source/regression evidence remain
 separate requirements.
+
+On 2026-11-28 the [Go advisory](https://pkg.go.dev/vuln/GO-2026-6909)
+listed versions before v0.5.2 as affected. PR #37 still showed its earlier
+failed scanner check. In a separate copy of the NetHub module, the candidate
+used authcore `e3e8cc0`, upstream `crewjam/saml v0.6.3` and no SAML replacement.
+With Go 1.26.11 and govulncheck v1.9.0 the CLI source scan exited zero with
+zero called or imported-package findings. GO-2026-5932 was reported at module
+level only. The signed TLS OIDC flow and the signed SAML response tests both
+passed. Public-provider enrollment and upstream review remain open.

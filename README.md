@@ -12,17 +12,18 @@ VyOS.
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)
 ![Stars](https://img.shields.io/github/stars/KazuhaHub/nethub?style=social)
 
-**Status: Beta package, W7 acceptance in progress.** The signed
-[OPNsense Beta package](https://kazuhahub.github.io/OPNsense-repo/) is available
+**Status: Signed release 2026.48, W7 acceptance in progress.** The signed
+[OPNsense package](https://kazuhahub.github.io/OPNsense-repo/) is available
 for FreeBSD 15 amd64. The control plane and the plugin have scoped acceptance
 records. Public operator, mobile and production qualification remain open.
 See [Project status](#project-status) for details.
 
 **Before you self-host, you will need:** a domain name you control DNS for, a
 **wildcard DNS record** (`*.router.example.com` → your relay server's public
-IP), and a relay server reachable from the public internet on **80/443**,
-**7000** and **8443**. Port 80 serves HTTP-01 validation for device GUI certificates. There is no hosted option and no shortcut around this —
-see [Requirements](#requirements) for the full list.
+IP), and reachable TCP **443**, **7000** and **8443** endpoints.
+For HTTP-01, the selected proxy also needs TCP **80**. Private ingress can use
+external console TLS and [manual DNS-01 for device certificates](server/internal/guiissuer/HOST.md#manual-dns-validation-for-private-ingress).
+See [Requirements](#requirements) for the full list.
 
 - [What v1 is designed to do](#what-v1-is-designed-to-do)
 - [What NetHub does not do (yet)](#what-nethub-does-not-do-yet)
@@ -387,6 +388,6 @@ NetHub 是一个自托管的远程访问与设备管理工具：让藏在 CGNAT 
 开源路由器/防火墙（首发支持 OPNsense）无需端口转发即可远程打开 Web UI。v1
 不提供通用设备配置接口；插件的隧道及 GUI 证书管理有独立边界，批量升级和通用设备监控不在 v1 范围内。
 已实现的月度隧道流量统计是近似值，并支持用量提醒。控制台
-已实现多用户（admin / member，邀请制）、OIDC 和 SAML 登录接口及页面。已发布 OPNsense Beta 签名包，适用于 FreeBSD 15 amd64。原生证书、受限公网样本和定时备份各有验收记录。W5–W7、公开 IdP 和生产验收仍有未完成项。中文设计文档见
+已实现多用户（admin / member，邀请制）、OIDC 和 SAML 登录接口及页面。已发布 OPNsense 2026.48 签名包，适用于 FreeBSD 15 amd64。原生证书、受限公网样本和定时备份各有验收记录。W5–W7、公开 IdP 和生产验收仍有未完成项。中文设计文档见
 [`docs/DESIGN.md`](docs/DESIGN.md)，完整的中文 README 见
 [`docs/README.zh-CN.md`](docs/README.zh-CN.md)。

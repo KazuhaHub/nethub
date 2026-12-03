@@ -56,6 +56,11 @@ Keep the source checkout and protected state/backup parents available.
    Select an unused RFC1918 /24 for the edge network. The gateway uses .1, Caddy .2,
    web .3 and authz .4. Web/authz trust only Caddy's address for forwarded clients.
    Host-network frps binds its authenticated admin API only to the private gateway.
+   If an existing host proxy owns HTTPS, select `--proxy-mode external`. Select
+   unused loopback ports with `--web-port` and `--device-port`. If the console
+   has a separate HTTPS ingress, `--relay-host` sets the agent's TCP endpoint;
+   configure the device wildcard for direct passthrough. Install the generated
+   [Caddy or NGINX routes](external-proxy.md) in the console vhost.
 2. Choose a new deployment directory and a separate protected backup directory.
    Their parents must already exist. A local checksum-verified copy does not prove
    off-host durability; use protected external storage and retain a separate copy.

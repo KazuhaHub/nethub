@@ -129,6 +129,9 @@ func Generate(directory string, config Config) (string, error) {
 		if err = writePrivate(filepath.Join(target, "external-Caddyfile.example"), externalCaddy(config)); err != nil {
 			return target, err
 		}
+		if err = writePrivate(filepath.Join(target, "external-nginx.conf.example"), externalNGINX(config)); err != nil {
+			return target, err
+		}
 	}
 	override, err := composeOverride(config)
 	if err != nil {
