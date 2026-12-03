@@ -27,6 +27,29 @@ const message = (error: unknown) =>
 const date = (value: string | null) =>
   value ? new Date(value).toLocaleString() : "No samples";
 
+// Share of the workspace total for the month, drawn as SVG (no inline styles).
+function ShareBar({ part, whole }: { part: string; whole: string }) {
+  let share = 0;
+  try {
+    const total = BigInt(whole);
+    if (total > 0n) share = Number((BigInt(part) * 1000n) / total) / 10;
+  } catch {
+    return null;
+  }
+  share = Math.min(100, Math.max(0, share));
+  return (
+    <svg
+      className="share"
+      viewBox="0 0 100 4"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <rect className="track" width="100" height="4" />
+      <rect className="fill" width={share} height="4" />
+    </svg>
+  );
+}
+
 export function Traffic({
   onAuthorityChanged,
 }: {
@@ -173,7 +196,6 @@ export function Traffic({
     <>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">RELAY USAGE</div>
           <h1>Traffic</h1>
           <p>
             Monthly estimates across your workspace. Warnings never restrict
@@ -298,6 +320,10 @@ export function Traffic({
                     </TableCell>
                     <TableCell title={`${item.total_bytes} bytes`}>
                       {formatBytes(item.total_bytes)}
+                      <ShareBar
+                        part={item.total_bytes}
+                        whole={page.total_bytes}
+                      />
                     </TableCell>
                     <TableCell>{date(item.last_observed_at)}</TableCell>
                   </TableRow>

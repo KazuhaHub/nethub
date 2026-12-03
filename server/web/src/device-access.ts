@@ -19,21 +19,28 @@ export function deviceDestination(device: Device): URL | null {
   }
 }
 
-export function canOpenDevice(device: Device, now = Date.now()): boolean {
-  const certificate = device.gui_certificate;
+export function accessBlocker(device: Device, now = Date.now()): string | null {
+  if (device.revoked) return "Enrollment revoked";
+  if (!device.online) return "No recent tunnel observation";
   const destination = deviceDestination(device);
-  return Boolean(
-    !device.revoked &&
-    device.online &&
-    destination &&
-    certificate &&
-    ["applied", "renewing", "renewal_failed"].includes(certificate.state) &&
-    certificate.assigned_host === destination.hostname &&
-    certificate.confirmed_at &&
-    Number.isFinite(Date.parse(certificate.confirmed_at)) &&
-    certificate.valid_until &&
-    Date.parse(certificate.valid_until) > now,
-  );
+  if (!destination) return "Router address unavailable";
+  const certificate = device.gui_certificate;
+  if (
+    !certificate ||
+    !["applied", "renewing", "renewal_failed"].includes(certificate.state)
+  )
+    return certificateLabel(device);
+  if (certificate.assigned_host !== destination.hostname)
+    return "Certificate hostname mismatch";
+  if (!Number.isFinite(Date.parse(certificate.confirmed_at ?? "")))
+    return "Installation unconfirmed";
+  const expiry = Date.parse(certificate.valid_until ?? "");
+  if (!Number.isFinite(expiry)) return "Certificate expiry unknown";
+  return expiry > now ? null : "Certificate expired";
+}
+
+export function canOpenDevice(device: Device, now = Date.now()): boolean {
+  return accessBlocker(device, now) === null;
 }
 
 export function certificateLabel(device: Device): string {

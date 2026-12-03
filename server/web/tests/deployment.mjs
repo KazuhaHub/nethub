@@ -149,9 +149,7 @@ try {
       page.getByRole("button", { name: "Sign in", exact: true }).click(),
     );
     await page.getByRole("heading", { name: "Devices", exact: true }).waitFor();
-    await page
-      .getByRole("heading", { name: "Your network starts here" })
-      .waitFor();
+    await page.getByRole("heading", { name: "No devices enrolled" }).waitFor();
   };
   await login();
   const session = (await context.cookies()).find(
@@ -165,9 +163,7 @@ try {
     !(await page.evaluate(() => document.cookie)).includes(session.value),
   );
   await inventoryAfter(() => page.reload());
-  await page
-    .getByRole("heading", { name: "Your network starts here" })
-    .waitFor();
+  await page.getByRole("heading", { name: "No devices enrolled" }).waitFor();
   await page.screenshot({
     path: join(evidence, "empty-inventory.png"),
     fullPage: true,

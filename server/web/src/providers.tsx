@@ -230,7 +230,6 @@ export function Providers({
     <>
       <header className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE ACCESS</span>
           <h1>Identity providers</h1>
           <p className="muted">
             Connect an OpenID Connect provider for console sign-in.

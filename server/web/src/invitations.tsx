@@ -260,7 +260,6 @@ export function Invitations({
     <>
       <header className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE ACCESS</span>
           <h1>Invitations</h1>
           <p className="muted">Invite people to your console.</p>
         </div>

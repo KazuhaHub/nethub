@@ -60,6 +60,8 @@ def test_console_forwarding_keeps_standard_guest_origin_and_local_targets():
 @pytest.mark.parametrize('version,accepted', [
     ('26.7', False), ('26.7.1', False), ('26.7.1_0', False), ('26.7.01_1', False),
     ('26.7.1_1', True), ('26.7.2', True), ('26.7.7_1', True), ('27.1.1', False),
+    ('26.7.1p1', True), ('26.7.10p1', True), ('26.7.1p0', False), ('26.7.10p', False),
+    ('26.7.10P1', False), ('26.7.10_1p1', False),
 ])
 def test_platform_minimum_requires_the_first_patch_hotfix(version, accepted):
     assert GUEST.supported_platform(version) is accepted

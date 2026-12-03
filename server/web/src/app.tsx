@@ -1,3 +1,4 @@
+import { AccountPage, Brand, Crumbs, ThemeButton } from "./console-shell";
 import {
   useCallback,
   useEffect,
@@ -11,16 +12,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  KeyRound,
+  Activity,
   LogOut,
-  Moon,
-  Network,
   Plus,
   RefreshCw,
   Router,
   Search,
   ShieldCheck,
-  Sun,
   Users as UsersIcon,
   Mail,
   Shield,
@@ -42,6 +40,7 @@ import {
   onUnauthorized,
   type DevicePage,
   type Device,
+  type RelayAlert,
   type Disconnect,
   type Enrollment,
   type Session,
@@ -56,6 +55,7 @@ import { Traffic } from "./traffic";
 import { Audit } from "./audit";
 import {
   canOpenDevice,
+  accessBlocker,
   certificateLabel,
   deviceDestination,
 } from "./device-access";
@@ -159,6 +159,7 @@ function DeviceAccess({
       setDisconnecting(false);
     }
   }
+  const blocker = revoked ? "Enrollment revoked" : accessBlocker(device);
   const validGrant =
     !revoked &&
     grant &&
@@ -166,33 +167,26 @@ function DeviceAccess({
     canOpenDevice(device);
   return (
     <div className="device-access">
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={pending || revoking || revoked || !canOpenDevice(device)}
-        onClick={() => void openDevice()}
-      >
-        {pending ? "Opening…" : "Open"}
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={pending || revoking || revoked}
-        onClick={() => {
-          setError("");
-          setConfirm(true);
-        }}
-      >
-        Revoke
-      </Button>
-      {revokedHere && (
-        <p role="status">
-          Revoked. Heartbeat disconnection may take time; existing browser
-          streams may continue.
-        </p>
-      )}
-      {revoked && (
-        <>
+      <div className="device-access-buttons">
+        <Button
+          size="sm"
+          disabled={pending || revoking || Boolean(blocker)}
+          onClick={() => void openDevice()}
+        >
+          {pending ? "Opening…" : "Open"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={pending || revoking || revoked}
+          onClick={() => {
+            setError("");
+            setConfirm(true);
+          }}
+        >
+          Revoke
+        </Button>
+        {revoked && (
           <Button
             variant="outline"
             size="sm"
@@ -205,14 +199,21 @@ function DeviceAccess({
                 ? "Retry disconnect request"
                 : "Request disconnect"}
           </Button>
-          {currentDisconnect && (
-            <p role="status">
-              {currentDisconnect.state === "armed"
-                ? "Heartbeat rejection ready. Existing streams may continue; this is not a connection-closure receipt."
-                : "Disconnect request pending. Authz has not confirmed heartbeat rejection yet."}
-            </p>
-          )}
-        </>
+        )}
+      </div>
+      {blocker && <p className="access-reason">{blocker}</p>}
+      {revokedHere && (
+        <p role="status">
+          Revoked. Heartbeat disconnection may take time; existing browser
+          streams may continue.
+        </p>
+      )}
+      {revoked && currentDisconnect && (
+        <p role="status">
+          {currentDisconnect.state === "armed"
+            ? "Heartbeat rejection ready. Existing streams may continue; this is not a connection-closure receipt."
+            : "Disconnect request pending. Authz has not confirmed heartbeat rejection yet."}
+        </p>
       )}
       <NativeDialog
         open={confirm}
@@ -273,48 +274,6 @@ const message = (error: unknown) =>
   error instanceof Error
     ? error.message
     : "The request could not be completed.";
-export function Brand() {
-  return (
-    <span className="brand">
-      <span className="brand-symbol">
-        <Network aria-hidden="true" />
-      </span>
-      NetHub
-    </span>
-  );
-}
-
-export function ThemeButton() {
-  const [dark, setDark] = useState(() => {
-    try {
-      const saved = localStorage.getItem("nethub-theme");
-      return saved
-        ? saved === "dark"
-        : matchMedia("(prefers-color-scheme: dark)").matches;
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("nethub-theme", dark ? "dark" : "light");
-    } catch {
-      /* Theme persistence is optional. */
-    }
-  }, [dark]);
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setDark(!dark)}
-      aria-label={dark ? "Use light theme" : "Use dark theme"}
-    >
-      {dark ? <Sun /> : <Moon />}
-    </Button>
-  );
-}
-
 function SignIn({ onLogin }: { onLogin: (session: Session) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -385,116 +344,66 @@ function SignIn({ onLogin }: { onLogin: (session: Session) => void }) {
     }
   }
   return (
-    <div className="signin-shell">
-      <aside className="signin-story">
-        <Brand />
-        <div className="story-content">
-          <span className="eyebrow">YOUR NETWORK. WITHIN REACH.</span>
-          <h1>
-            A familiar way
-            <br />
-            back to your network.
-          </h1>
-          <p>
-            One console for your OPNsense firewalls.
-            <br />
-            Hosted by you. Connected on your terms.
+    <AccountPage title="Sign in to NetHub">
+      <form onSubmit={submit} aria-busy={busy}>
+        <div className="field">
+          <Label htmlFor="email">Email address</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            maxLength={320}
+            placeholder="you@example.com"
+            autoFocus
+          />
+        </div>
+        <div className="field">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            maxLength={1024}
+          />
+        </div>
+        {error && (
+          <p role="alert" className="error-message">
+            {error}
           </p>
-          <div className="network-art" aria-hidden="true">
-            <span className="art-console">
-              <Network />
-            </span>
-            <span className="art-line" />
-            <span className="art-router">
-              <Router />
-            </span>
-            <span className="art-dot" />
-          </div>
-        </div>
-        <span className="story-footer">
-          <ShieldCheck size={16} /> Self-hosted remote management
-        </span>
-      </aside>
-      <main className="signin-main">
-        <div className="signin-top">
-          <span className="mobile-brand">
-            <Brand />
-          </span>
-          <ThemeButton />
-        </div>
-        <section className="signin-form-wrap">
-          <span className="form-icon">
-            <KeyRound />
-          </span>
-          <h2>Sign in to NetHub</h2>
-          <p className="muted">Use your console account to continue.</p>
-          <form onSubmit={submit} aria-busy={busy}>
-            <div className="field">
-              <Label htmlFor="email">Email address</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                maxLength={320}
-                placeholder="you@example.com"
-                autoFocus
-              />
-            </div>
-            <div className="field">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                maxLength={1024}
-              />
-            </div>
-            {error && (
-              <p role="alert" className="error-message">
-                {error}
-              </p>
-            )}
-            <Button className="signin-submit" disabled={busy} type="submit">
-              {busy ? "Signing in…" : "Sign in"}
-              <ArrowRight />
+        )}
+        <Button className="signin-submit" disabled={busy} type="submit">
+          {busy ? "Signing in…" : "Sign in"}
+          <ArrowRight />
+        </Button>
+      </form>
+      {providers.length > 0 && (
+        <div className="sso-choices" aria-label="SSO sign-in">
+          <span className="sso-divider">or use single sign-on</span>
+          {providers.map((provider) => (
+            <Button
+              key={`${provider.protocol}:${provider.slug}`}
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void sso(provider)}
+            >
+              Continue with {provider.display_name}
             </Button>
-          </form>
-          {providers.length > 0 && (
-            <div className="sso-choices" aria-label="SSO sign-in">
-              <span className="sso-divider">or use single sign-on</span>
-              {providers.map((provider) => (
-                <Button
-                  key={`${provider.protocol}:${provider.slug}`}
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void sso(provider)}
-                >
-                  Continue with {provider.display_name}
-                </Button>
-              ))}
-            </div>
-          )}
-          {ssoError && (
-            <p className="signin-note" role="status">
-              {ssoError}
-            </p>
-          )}
-          <p className="signin-note">
-            Access is managed by your instance administrator.
-          </p>
-        </section>
-        <footer className="signin-footer">
-          NetHub console<span>Private by deployment</span>
-        </footer>
-      </main>
-    </div>
+          ))}
+        </div>
+      )}
+      {ssoError && (
+        <p className="signin-note" role="status">
+          {ssoError}
+        </p>
+      )}
+    </AccountPage>
   );
 }
 
@@ -589,8 +498,9 @@ function EnrollmentDialog({
   return (
     <NativeDialog open={open} title="Add a device" onClose={dismiss}>
       <p className="muted dialog-description">
-        Generate an enrollment token for your OPNsense NetHub plugin. It belongs
-        to your account and can be used once.
+        On your OPNsense router, open Services → NetHub Agent → Enrollment.
+        Enter the console address and one-time token there, then return to
+        Devices to check the tunnel.
       </p>
       {expired && (
         <p role="status" className="notice">
@@ -644,10 +554,6 @@ function EnrollmentDialog({
         </>
       ) : (
         <div className="token-placeholder">
-          <span className="form-icon">
-            <KeyRound />
-          </span>
-          <strong>Ready when your firewall is.</strong>
           <p className="muted">
             The token expires after 15 minutes.
             <br />
@@ -664,6 +570,71 @@ function EnrollmentDialog({
         </p>
       )}
     </NativeDialog>
+  );
+}
+
+const deviceName = (device: Device) =>
+  device.label || device.hostname || device.subdomain;
+const deviceHref = (id: string) => `/?device=${encodeURIComponent(id)}`;
+const when = (value: string | null | undefined, fallback = "—") =>
+  value ? new Date(value).toLocaleString() : fallback;
+
+const alertTitle = (kind: RelayAlert["kind"]) =>
+  kind === "unknown_proxy"
+    ? "Unassigned relay proxy"
+    : kind === "domain_mismatch"
+      ? "Domain assignment mismatch"
+      : "Revoked proxy still observed online";
+const alertDetail = (response: RelayAlert["response"]) =>
+  response === "alarm_only"
+    ? "Manual review required; automatic revocation was not applied."
+    : response === "revoked"
+      ? "Enrollment was revoked. Existing connections may take time to close."
+      : "Enrollment remains revoked; existing connections may remain.";
+
+function StatusBadge({ device }: { device: Device }) {
+  const state = device.revoked
+    ? { tone: "revoked", label: "Revoked" }
+    : device.online
+      ? { tone: "online", label: "Recently online" }
+      : { tone: "offline", label: "Offline" };
+  return (
+    <span className={`status-badge ${state.tone}`}>
+      <span />
+      {state.label}
+    </span>
+  );
+}
+
+function StatTile({
+  label,
+  count,
+  total,
+  tone,
+}: {
+  label: string;
+  count: number;
+  total: number;
+  tone: "ok" | "off" | "danger" | "warn";
+}) {
+  const share = total ? Math.round((count / total) * 100) : 0;
+  const fill = tone === "ok" ? "fill" : `fill-${tone}`;
+  return (
+    <div className="stat-tile">
+      <span className="stat-label">{label}</span>
+      <div className="stat-value">
+        {count} <small>of {total} on this page</small>
+      </div>
+      <svg
+        className="stat-bar"
+        viewBox="0 0 100 4"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <rect className="track" width="100" height="4" />
+        <rect className={fill} width={share} height="4" />
+      </svg>
+    </div>
   );
 }
 
@@ -737,15 +708,55 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
     <>
       <header className="page-heading">
         <div>
-          <span className="eyebrow">NETWORK INVENTORY</span>
           <h1>Devices</h1>
-          <p className="muted">Your firewalls, wherever you need them.</p>
+          <p>
+            Routers enrolled through the NetHub Agent plugin. Select a device to
+            see its details and manage remote access.
+          </p>
         </div>
-        <Button onClick={() => setOpen(true)}>
-          <Plus />
-          Add device
-        </Button>
+        <div className="heading-actions">
+          <Button onClick={() => setOpen(true)}>
+            <Plus />
+            Add device
+          </Button>
+        </div>
       </header>
+      {!!page.items.length && (
+        <section className="stat-tiles" aria-label="Devices on this page">
+          <StatTile
+            label="Online now"
+            count={page.items.filter((d) => !d.revoked && d.online).length}
+            total={page.items.length}
+            tone="ok"
+          />
+          <StatTile
+            label="Offline"
+            count={page.items.filter((d) => !d.revoked && !d.online).length}
+            total={page.items.length}
+            tone="off"
+          />
+          <StatTile
+            label="Revoked"
+            count={page.items.filter((d) => d.revoked).length}
+            total={page.items.length}
+            tone="danger"
+          />
+          <StatTile
+            label="Certificate needs attention"
+            count={
+              page.items.filter(
+                (d) =>
+                  !d.revoked &&
+                  ["failed", "renewal_failed", "expired"].includes(
+                    d.gui_certificate?.state ?? "",
+                  ),
+              ).length
+            }
+            total={page.items.length}
+            tone="warn"
+          />
+        </section>
+      )}
       {isAdmin && !!page.relay_alerts?.length && (
         <section className="relay-alerts" aria-label="Relay alerts">
           <h2>Relay alerts</h2>
@@ -765,18 +776,8 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
               const device = page.items.find(
                 (item) => item.id === alert.device_id,
               );
-              const title =
-                alert.kind === "unknown_proxy"
-                  ? "Unassigned relay proxy"
-                  : alert.kind === "domain_mismatch"
-                    ? "Domain assignment mismatch"
-                    : "Revoked proxy still observed online";
-              const detail =
-                alert.response === "alarm_only"
-                  ? "Manual review required; automatic revocation was not applied."
-                  : alert.response === "revoked"
-                    ? "Enrollment was revoked. Existing connections may take time to close."
-                    : "Enrollment remains revoked; existing connections may remain.";
+              const title = alertTitle(alert.kind);
+              const detail = alertDetail(alert.response);
               return (
                 <li key={alert.id}>
                   <strong>{title}</strong>
@@ -796,7 +797,7 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
         </section>
       )}
       <section
-        className="device-panel"
+        className="device-panel router-inventory"
         aria-label="Device inventory"
         aria-busy={loading}
       >
@@ -850,7 +851,7 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
             <RefreshCw className="spinning" />
             <p>Loading devices…</p>
           </div>
-        ) : !visible.length ? (
+        ) : error && !page.items.length ? null : !visible.length ? (
           <div className="empty-state">
             <span className="empty-icon">
               <Router />
@@ -858,19 +859,13 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
             <h2>
               {search || status !== "all"
                 ? "No matching devices"
-                : "Your network starts here"}
+                : "No devices enrolled"}
             </h2>
             <p className="muted">
               {search || status !== "all"
                 ? "Try another filter or search on this page."
-                : "Add your first OPNsense firewall with a one-time enrollment token."}
+                : "Use Add device to connect an OPNsense router through its NetHub Agent plugin."}
             </p>
-            {!search && status === "all" && !error && (
-              <Button variant="outline" onClick={() => setOpen(true)}>
-                <Plus />
-                Add your first device
-              </Button>
-            )}
           </div>
         ) : (
           <div className="table-region" tabIndex={0} aria-label="Device table">
@@ -878,11 +873,9 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Device</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Owner</TableHead>
-                  <TableHead>Last seen</TableHead>
+                  <TableHead>Tunnel / last seen</TableHead>
                   <TableHead>GUI certificate</TableHead>
-                  <TableHead>Access</TableHead>
+                  <TableHead>Owner</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -890,59 +883,31 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
                   <TableRow key={device.id}>
                     <TableCell>
                       <div className="device-name">
-                        <span className="device-icon">
-                          <Router size={20} />
-                        </span>
-                        <span>
-                          <strong>
-                            {device.label ||
-                              device.hostname ||
-                              device.subdomain}
-                          </strong>
-                          <span className="device-domain">
-                            {deviceDestination(device)?.host ||
-                              device.subdomain}{" "}
-                            · {device.platform}
-                          </span>
+                        <a className="device-link" href={deviceHref(device.id)}>
+                          {deviceName(device)}
+                        </a>
+                        <span className="device-domain">
+                          {deviceDestination(device)?.host || device.subdomain}{" "}
+                          · {device.platform}
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <span
-                        className={`status-badge ${device.revoked ? "revoked" : device.online ? "online" : "offline"}`}
-                      >
-                        <span />
-                        {device.revoked
-                          ? "Revoked"
-                          : device.online
-                            ? "Recently online"
-                            : "Offline"}
+                    <TableCell data-label="Tunnel / last seen">
+                      <StatusBadge device={device} />
+                      <span className="device-domain">
+                        {when(device.last_seen_at, "Not observed")}
                       </span>
                     </TableCell>
-                    <TableCell className="owner-cell">
-                      {device.owner.email}
-                    </TableCell>
-                    <TableCell>
-                      {device.last_seen_at
-                        ? new Date(device.last_seen_at).toLocaleString()
-                        : "Not observed"}
-                    </TableCell>
-                    <TableCell>
+                    <TableCell data-label="GUI certificate">
                       {certificateLabel(device)}
                       {device.gui_certificate?.valid_until && (
-                        <p className="muted">
-                          Valid until{" "}
-                          {new Date(
-                            device.gui_certificate.valid_until,
-                          ).toLocaleString()}
-                        </p>
+                        <span className="device-domain">
+                          Valid until {when(device.gui_certificate.valid_until)}
+                        </span>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <DeviceAccess
-                        device={device}
-                        onRevoked={() => setRefresh((value) => value + 1)}
-                      />
+                    <TableCell data-label="Owner" className="owner-cell">
+                      {device.owner.email}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -981,14 +946,6 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
           </div>
         </footer>
       </section>
-      <p className="observation-note">
-        Online reflects a recent tunnel observation. This list updates
-        automatically while visible. Certificate status is reported by the
-        device; your browser verifies the connection. Open allows your current
-        network for 30 minutes. Click again to renew, or after changing
-        networks. The router still requires its own login. Others may share your
-        public IP (CGNAT); IPv4 and IPv6 routes may use different addresses.
-      </p>
       <EnrollmentDialog
         open={open}
         close={() => {
@@ -996,6 +953,338 @@ function Devices({ isAdmin }: { isAdmin: boolean }) {
           setRefresh((value) => value + 1);
         }}
       />
+    </>
+  );
+}
+
+const deviceIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// The console has no single-device read, so the device page searches the
+// existing paged inventory. Bound the search so a huge inventory cannot make
+// one page view issue unbounded requests.
+const deviceWalkLimit = 100;
+class DeviceWalkLimit extends Error {
+  constructor() {
+    super(
+      `This device was not found in the first ${deviceWalkLimit} pages of the inventory. Find it from the Devices list.`,
+    );
+  }
+}
+
+function DevicePage({ id }: { id: string }) {
+  const validId = deviceIdPattern.test(id);
+  const [found, setFound] = useState<{
+    device: Device;
+    alerts: RelayAlert[];
+  } | null>(null);
+  const [missing, setMissing] = useState(!validId);
+  const [loading, setLoading] = useState(validId);
+  const [error, setError] = useState("");
+  const [updated, setUpdated] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  // Cursor of the inventory page that last held this device; it survives
+  // refreshes so only that page is read until the device leaves it.
+  const anchor = useRef<{ id: string; cursor: string | null } | null>(null);
+  useEffect(() => {
+    if (!validId) return;
+    const controller = new AbortController();
+    let pending = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    function stop() {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    }
+    async function find(background: boolean) {
+      let cursor: string | null =
+        anchor.current?.id === id ? anchor.current.cursor : null;
+      let anchored = anchor.current?.id === id;
+      for (let pages = 0; pages < deviceWalkLimit; pages++) {
+        const result = await api.devices(
+          cursor,
+          "all",
+          controller.signal,
+          background,
+        );
+        const device = result.items.find((item) => item.id === id);
+        if (device) {
+          anchor.current = { id, cursor };
+          return { device, alerts: result.relay_alerts ?? [] };
+        }
+        if (anchored) {
+          anchored = false;
+          anchor.current = null;
+          cursor = null;
+          continue;
+        }
+        if (!result.next_cursor) return null;
+        cursor = result.next_cursor;
+      }
+      throw new DeviceWalkLimit();
+    }
+    async function load(background = false) {
+      if (pending || controller.signal.aborted) return;
+      pending = true;
+      // Background polls neither disable controls nor re-render as "loading".
+      if (!background) setLoading(true);
+      setError("");
+      try {
+        const result = await find(background);
+        if (controller.signal.aborted) return;
+        if (!result) {
+          setMissing(true);
+          setFound(null);
+          stop();
+          return;
+        }
+        setMissing(false);
+        setFound(result);
+        setUpdated(
+          new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        );
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setError(message(error));
+        if (error instanceof DeviceWalkLimit) {
+          setFound(null);
+          stop();
+        }
+      } finally {
+        pending = false;
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    function refreshVisible() {
+      if (document.visibilityState === "visible") void load(true);
+    }
+    timer = setInterval(refreshVisible, 5000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    void load();
+    return () => {
+      controller.abort();
+      stop();
+    };
+  }, [id, validId, refresh]);
+  const devices = { href: "/", label: "Devices" };
+  if (!found)
+    return (
+      <>
+        <Crumbs
+          trail={[{ label: "Workspace" }, devices]}
+          current={missing ? "Not found" : "Device"}
+        />
+        {missing ? (
+          <section className="not-found">
+            <h1>Device not found</h1>
+            <p className="muted">
+              This device is not available to your account or does not exist.
+              Check the link, or choose a device from the list.
+            </p>
+            <p className="not-found-actions">
+              <a href="/">Return to devices</a>
+              {validId && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={loading}
+                  onClick={() => {
+                    setMissing(false);
+                    setRefresh((value) => value + 1);
+                  }}
+                >
+                  Check again
+                </Button>
+              )}
+            </p>
+          </section>
+        ) : (
+          <section className="not-found" aria-busy={loading}>
+            <h1>Device</h1>
+            {error ? (
+              <>
+                <p role="alert" className="error-message">
+                  {error}
+                </p>
+                <Button onClick={() => setRefresh((value) => value + 1)}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <p className="muted" role="status">
+                Loading device…
+              </p>
+            )}
+          </section>
+        )}
+      </>
+    );
+  const { device, alerts } = found;
+  const destination = deviceDestination(device);
+  const certificate = device.gui_certificate;
+  const own = alerts.filter((alert) => alert.device_id === device.id);
+  return (
+    <>
+      <Crumbs
+        trail={[{ label: "Workspace" }, devices]}
+        current={deviceName(device)}
+      />
+      <header className="page-heading">
+        <div>
+          <div className="device-title">
+            <h1>{deviceName(device)}</h1>
+            <StatusBadge device={device} />
+          </div>
+          <p className="mono">
+            {destination?.host || device.subdomain} · {device.platform}
+          </p>
+        </div>
+        <div className="heading-actions">
+          <Button
+            variant="outline"
+            aria-label="Refresh device"
+            disabled={loading}
+            onClick={() => setRefresh((value) => value + 1)}
+          >
+            <RefreshCw className={loading ? "spinning" : ""} />
+            Refresh
+          </Button>
+        </div>
+      </header>
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="device-layout" aria-busy={loading}>
+        <section className="info-card" aria-label="Remote access">
+          <h2>Remote access</h2>
+          <div className="info-card-body">
+            <DeviceAccess
+              device={device}
+              onRevoked={() => setRefresh((value) => value + 1)}
+            />
+          </div>
+        </section>
+        <section className="info-card">
+          <h2>Tunnel observation</h2>
+          <div className="info-card-body">
+            <dl className="facts">
+              <dt>Last seen</dt>
+              <dd>{when(device.last_seen_at, "Not observed")}</dd>
+              <dt>Enrolled</dt>
+              <dd>{when(device.enrolled_at)}</dd>
+              {device.revoked_at && (
+                <>
+                  <dt>Revoked at</dt>
+                  <dd>{when(device.revoked_at)}</dd>
+                </>
+              )}
+              {device.disconnect && (
+                <>
+                  <dt>Disconnect requested</dt>
+                  <dd>{when(device.disconnect.requested_at)}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+        </section>
+        <section className="info-card">
+          <h2>GUI certificate</h2>
+          <div className="info-card-body">
+            <dl className="facts">
+              <dt>State</dt>
+              <dd>{certificateLabel(device)}</dd>
+              <dt>Assigned host</dt>
+              <dd className="mono">{certificate?.assigned_host || "—"}</dd>
+              <dt>Valid until</dt>
+              <dd>{when(certificate?.valid_until)}</dd>
+              <dt>Installation confirmed</dt>
+              <dd>{when(certificate?.confirmed_at)}</dd>
+            </dl>
+          </div>
+        </section>
+        <section className="info-card">
+          <h2>Owner and agent</h2>
+          <div className="info-card-body">
+            <dl className="facts">
+              <dt>Owner</dt>
+              <dd>{device.owner.email}</dd>
+              <dt>Router address</dt>
+              <dd className="mono">{destination?.host || "Unavailable"}</dd>
+              <dt>Hostname</dt>
+              <dd className="mono">{device.hostname || "—"}</dd>
+              <dt>Platform</dt>
+              <dd>
+                {[device.platform, device.platform_version]
+                  .filter(Boolean)
+                  .join(" ") || <span className="muted">Not reported</span>}
+              </dd>
+              <dt>Agent version</dt>
+              <dd className={device.agent_version ? "mono" : undefined}>
+                {device.agent_version || (
+                  <span className="muted">Not reported</span>
+                )}
+              </dd>
+              {device.cluster_hint && (
+                <>
+                  <dt>Cluster hint</dt>
+                  <dd className="mono">{device.cluster_hint}</dd>
+                </>
+              )}
+              <dt>Capabilities</dt>
+              <dd>
+                {device.capabilities.length
+                  ? device.capabilities.map((capability) => (
+                      <span className="chip" key={capability}>
+                        {capability}
+                      </span>
+                    ))
+                  : "None reported"}
+              </dd>
+              <dt>Device ID</dt>
+              <dd className="mono">{device.id}</dd>
+            </dl>
+          </div>
+        </section>
+        {!!own.length && (
+          <section
+            className="relay-alerts device-alerts"
+            aria-label="Relay alerts for this device"
+          >
+            <h2>Relay alerts</h2>
+            <ul tabIndex={0} aria-label="Active relay alerts for this device">
+              {own.map((alert) => (
+                <li key={alert.id}>
+                  <strong>{alertTitle(alert.kind)}</strong>
+                  <p>{alertDetail(alert.response)}</p>
+                  <time dateTime={alert.confirmed_at}>
+                    Confirmed {new Date(alert.confirmed_at).toLocaleString()}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      <details className="observation-note">
+        <summary>How remote access works</summary>
+        <p>
+          Online reflects a recent tunnel observation. This page updates
+          automatically while visible. Certificate status is reported by the
+          device; your browser verifies the connection. Open allows your current
+          network for 30 minutes. Click again to renew, or after changing
+          networks. The router still requires its own login. Others may share
+          your public IP (CGNAT); IPv4 and IPv6 routes may use different
+          addresses.
+        </p>
+      </details>
+      {updated && (
+        <p className="observation-note">
+          Refreshed {updated}. This page updates automatically while visible.
+        </p>
+      )}
     </>
   );
 }
@@ -1009,6 +1298,11 @@ export function App() {
   const providerView =
     window.location.pathname === "/providers" || samlProviderView;
   const adminView = userView || invitationView || providerView || trafficView;
+  const rawDeviceId =
+    window.location.pathname === "/"
+      ? new URLSearchParams(window.location.search).get("device")
+      : null;
+  const deviceId = rawDeviceId === null ? null : rawDeviceId.toLowerCase();
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [failure, setFailure] = useState("");
@@ -1086,85 +1380,77 @@ export function App() {
       </main>
     );
   if (!session) return <SignIn onLogin={setSession} />;
+  const admin = session.user.role === "admin";
+  const initials = session.user.email.slice(0, 2).toUpperCase();
+  const current = auditView
+    ? "Audit log"
+    : trafficView
+      ? "Traffic"
+      : providerView
+        ? "Identity providers"
+        : userView
+          ? "Users"
+          : invitationView
+            ? "Invitations"
+            : "Devices";
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Brand />
-        <div className="workspace-label">WORKSPACE</div>
         <nav aria-label="Main navigation">
+          <span className="nav-label">Workspace</span>
           <a
             href="/"
-            aria-current={adminView || auditView ? undefined : "page"}
+            aria-current={
+              adminView || auditView || deviceId !== null ? undefined : "page"
+            }
           >
-            <Router size={18} />
+            <Router size={16} aria-hidden="true" />
             Devices
           </a>
+          {admin && (
+            <a href="/traffic" aria-current={trafficView ? "page" : undefined}>
+              <Activity size={16} aria-hidden="true" /> Traffic
+            </a>
+          )}
           <a href="/audit" aria-current={auditView ? "page" : undefined}>
-            <ShieldCheck size={18} /> Audit log
+            <ShieldCheck size={16} aria-hidden="true" /> Audit log
           </a>
-          {session.user.role === "admin" && (
+          {admin && <span className="nav-label">Administration</span>}
+          {admin && (
+            <a href="/users" aria-current={userView ? "page" : undefined}>
+              <UsersIcon size={16} aria-hidden="true" />
+              Users
+            </a>
+          )}
+          {admin && (
             <a
               href="/invitations"
               aria-current={invitationView ? "page" : undefined}
             >
-              <Mail size={18} />
+              <Mail size={16} aria-hidden="true" />
               Invitations
             </a>
           )}
-          {session.user.role === "admin" && (
-            <a href="/users" aria-current={userView ? "page" : undefined}>
-              <UsersIcon size={18} />
-              Users
-            </a>
-          )}
-          {session.user.role === "admin" && (
-            <a href="/traffic" aria-current={trafficView ? "page" : undefined}>
-              <Router size={18} /> Traffic
-            </a>
-          )}
-          {session.user.role === "admin" && (
+          {admin && (
             <a
               href="/providers"
               aria-current={providerView ? "page" : undefined}
             >
-              <Shield size={18} />
+              <Shield size={16} aria-hidden="true" />
               Identity providers
             </a>
           )}
         </nav>
         <div className="sidebar-footer">
-          <span className="sidebar-dot" />
-          Self-hosted instance
-          <a
-            href="/third-party-licenses.txt"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Third-party licenses
-          </a>
-        </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <span className="breadcrumb">
-            Workspace<span>/</span>
-            <strong>
-              {auditView
-                ? "Audit log"
-                : trafficView
-                  ? "Traffic"
-                  : providerView
-                    ? "Identity providers"
-                    : userView
-                      ? "Users"
-                      : invitationView
-                        ? "Invitations"
-                        : "Devices"}
-            </strong>
-          </span>
-          <div className="account-actions">
-            <span className="account-email">{session.user.email}</span>
-            <span className="role-badge">{session.user.role}</span>
+          <div className="account">
+            <span className="avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <div className="account-id">
+              <span className="account-email">{session.user.email}</span>
+              <span className="role-badge">{session.user.role}</span>
+            </div>
             <ThemeButton />
             <Button
               variant="ghost"
@@ -1176,8 +1462,21 @@ export function App() {
               <LogOut />
             </Button>
           </div>
-        </header>
+          <a
+            className="licenses-link"
+            href="/third-party-licenses.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Third-party licenses
+          </a>
+        </div>
+      </aside>
+      <div className="workspace">
         <main className="page-content">
+          {!deviceId && (
+            <Crumbs trail={[{ label: "Workspace" }]} current={current} />
+          )}
           {failure && (
             <p role="alert" className="error-message">
               {failure}
@@ -1214,13 +1513,12 @@ export function App() {
                 </p>
               </section>
             )
+          ) : deviceId !== null ? (
+            <DevicePage id={deviceId} />
           ) : (
-            <Devices isAdmin={session.user.role === "admin"} />
+            <Devices isAdmin={admin} />
           )}
         </main>
-        <footer className="workspace-footer">
-          NetHub<span>Self-hosted remote management</span>
-        </footer>
       </div>
     </div>
   );

@@ -145,7 +145,6 @@ export function Users({
     <>
       <header className="page-heading">
         <div>
-          <span className="eyebrow">WORKSPACE ACCESS</span>
           <h1>Users</h1>
           <p className="muted">Manage roles and console access.</p>
         </div>

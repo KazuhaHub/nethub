@@ -48,3 +48,17 @@ func TestSAMLProviderPageDoesNotExposeNestedFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestFontsAreServedAsWoff2(t *testing.T) {
+	h := handler{fstest.MapFS{"index.html": {Data: []byte("<html></html>")}, "assets/plex-abc.woff2": {Data: []byte("wOF2")}, "assets/plex-abc.woff": {Data: []byte("wOFF")}}}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/assets/plex-abc.woff2", nil))
+	if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatal("woff2 response", w.Code, w.Header().Get("Content-Type"))
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/assets/plex-abc.woff", nil))
+	if w.Code != 404 {
+		t.Fatal("unlisted .woff must stay unavailable", w.Code)
+	}
+}

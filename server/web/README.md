@@ -62,11 +62,28 @@ use an installed Chrome for local verification. CI installs the pinned Playwrigh
 Chromium and runs the same flows. The tested flows include keyboard focus, token
 clearing and expiry, storage isolation, light/dark, a 390px viewport, logout, and
 401 redirect; this is not a full accessibility or cross-browser audit.
+
+Each device has its own page at `/?device=<id>` (the Devices list links to it
+by name; the Go server needs no extra route). It holds the device's status,
+certificate, owner, agent details, relay alerts for that device, and the Open,
+Revoke and Request disconnect actions with their confirmations. The console has
+no single-device read, so the page reads the existing paged inventory, remembers
+the page that held the device, and polls only that page every five seconds with
+the same rules as the list: one request in flight, paused while hidden,
+refreshed on becoming visible, and `X-NetHub-Background` only on background
+reads. Polling stops when the device is not found or is not within the first 100
+inventory pages, until the user chooses to check again. Invalid or unknown ids
+show "Device not found" without further polling.
+
 Inventory tests also cover automatic updates without reload, a response spanning
 another poll tick, and simulated hidden/visible transitions.
 
-Four registry component sources were taken from the W3-0 reviewed snapshot
-outside this repository, then formatted. Their upstream MIT text is retained in
-THIRD_PARTY_LICENSE.txt. The native dialog adapter is independently implemented.
+The button, input, label and table components come from the shadcn/ui New York
+registry (MIT text retained in THIRD_PARTY_LICENSE.txt). They were originally
+taken from a reviewed snapshot outside this repository and are now restyled with
+the console's Operator design tokens (light and dark, defined in
+src/styles.css). IBM Plex Sans and Mono (OFL-1.1) are self-hosted from the
+pinned @fontsource packages as latin-subset woff2 files; no font is fetched from
+a remote host. The native dialog adapter is independently implemented.
 The build collects license files from every runtime npm package into the served
 notice page. Dependencies and Actions are fixed in manifests/lockfiles or by SHA.

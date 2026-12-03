@@ -74,9 +74,7 @@ try {
   await page.getByLabel("Email address").fill(config.email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page
-    .getByRole("heading", { name: "Your network starts here" })
-    .waitFor();
+  await page.getByRole("heading", { name: "No devices enrolled" }).waitFor();
   const session = (await context.cookies()).find(
     (cookie) => cookie.name === "__Host-nethub_session",
   );
@@ -84,9 +82,7 @@ try {
     session?.secure && session.httpOnly && session.domain === url.hostname,
   );
   await page.reload();
-  await page
-    .getByRole("heading", { name: "Your network starts here" })
-    .waitFor();
+  await page.getByRole("heading", { name: "No devices enrolled" }).waitFor();
   await page.screenshot({
     path: join(evidence, "public-empty.png"),
     fullPage: true,
