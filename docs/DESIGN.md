@@ -13,6 +13,8 @@
 
 ---
 
+设备 GUI 的公网 HTTPS 入口改为云端反向代理。入口负责 `*.tunnel.nethub.kazuhahub.com` 的证书、私钥和续期，按请求的设备域名验证 Open 授权，然后通过已认证的设备隧道访问本机 GUI。浏览器访问标准 HTTPS 端口。OPNsense 本地管理证书由设备管理员管理。下文关于 GUI TLS 透传和逐设备公网证书的记录描述历史部署；云端终止 TLS 的生产切换需重新验收。
+
 Confirmed scope revision (2026-10-18): Kazuha approved the W3 decision brief,
 added SAML to v1 through a direct authcore module import, and required reuse of
 matching shared packages. Reusable gaps may be improved in authcore. Earlier

@@ -72,12 +72,10 @@ def initial_submission_script():
 
 def test_initial_submission_uses_the_shipped_bounded_cli_with_its_internal_lock():
     cron = (DIRECTORY.parent / 'plugin/src/usr/local/etc/cron.d/nethub-agent').read_text()
-    line = next(line for line in cron.splitlines() if 'agentctl.py --locked certificate ' in line)
-    tokens = shlex.split(line.split('&& ', 1)[1].split(' >>', 1)[0])
-    assert tokens[3:8] == ['/usr/bin/lockf', '-sk', '-t', '0', '/var/db/nethub-agent/reconcile.lock']
-    assert tokens[-2:] == ['--locked', 'certificate']
-    # Outside cron's external lock, use the CLI's own normal lock acquisition.
-    expected = tokens[:3] + tokens[8:-2] + ['certificate']
+    assert 'agentctl.py --locked certificate' not in cron
+    directory = '/usr/local/opnsense/scripts/nethub-agent/'
+    expected = ['/usr/local/bin/python3.13', directory + 'run_bounded.py', '45',
+                '/usr/local/bin/python3.13', directory + 'agentctl.py', 'certificate']
     script = initial_submission_script()
     assert shlex.split(script.removeprefix('if ').split('; then', 1)[0]) == expected
 
