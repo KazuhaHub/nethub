@@ -251,16 +251,66 @@ try {
     .getByText("Branch office", { exact: true })
     .waitFor({ timeout: 8000 });
   let activeInventoryRequests = 0;
-  const branch = page.getByRole("row").filter({ hasText: "Branch office" });
-  const lab = page.getByRole("row").filter({ hasText: "Lab gateway" });
+  const branchRow = page.getByRole("row").filter({ hasText: "Branch office" });
+  const labRow = page.getByRole("row").filter({ hasText: "Lab gateway" });
+  // The list stays scannable: it links to each device page and carries no
+  // access actions of its own.
   assert.equal(
-    await lab.getByRole("button", { name: "Open", exact: true }).isDisabled(),
+    await page.getByRole("button", { name: "Open", exact: true }).count(),
+    0,
+    "The device list must not carry Open",
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Revoke", exact: true }).count(),
+    0,
+    "The device list must not carry Revoke",
+  );
+  await labRow
+    .getByText("Awaiting installation report", { exact: true })
+    .waitFor();
+  async function openDevicePage(row, name) {
+    await row.getByRole("link", { name, exact: true }).click();
+    await page.getByRole("heading", { name, exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, "/");
+    assert.match(
+      new URL(page.url()).searchParams.get("device") ?? "",
+      /^[0-9a-f-]{36}$/,
+    );
+  }
+  async function backToDevices() {
+    await page
+      .getByRole("link", { name: "Devices", exact: true })
+      .first()
+      .click();
+    await page.getByRole("heading", { name: "Devices", exact: true }).waitFor();
+  }
+  await openDevicePage(labRow, "Lab gateway");
+  assert.equal(
+    await page.getByRole("button", { name: "Open", exact: true }).isDisabled(),
     true,
   );
-  await lab
+  await page
     .locator(".access-reason")
     .filter({ hasText: "Awaiting installation report" })
     .waitFor();
+  // Back/forward and reload behave like the other pages.
+  await page.goBack();
+  await page.getByRole("heading", { name: "Devices", exact: true }).waitFor();
+  await page.goForward();
+  await page
+    .getByRole("heading", { name: "Lab gateway", exact: true })
+    .waitFor();
+  await page.reload();
+  await page
+    .getByRole("heading", { name: "Lab gateway", exact: true })
+    .waitFor();
+  await page.goBack();
+  await page.getByRole("heading", { name: "Devices", exact: true }).waitFor();
+  await openDevicePage(branchRow, "Branch office");
+  await page.screenshot({
+    path: join(evidence, "device-page.png"),
+    fullPage: true,
+  });
   let opens = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/open")) opens++;
@@ -277,7 +327,7 @@ try {
   });
   for (let attempt = 1; attempt <= 2; attempt++) {
     const popupEvent = context.waitForEvent("page");
-    await branch.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByRole("button", { name: "Open", exact: true }).click();
     const popup = await popupEvent;
     await popup.waitForURL(routerURL);
     assert.equal(await popup.evaluate(() => window.opener), null);
@@ -289,8 +339,8 @@ try {
     window.fixtureOpen = window.open;
     window.open = () => null;
   });
-  await branch.getByRole("button", { name: "Open", exact: true }).click();
-  const fallback = branch.getByRole("link", { name: "Continue to router" });
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  const fallback = page.getByRole("link", { name: "Continue to router" });
   await fallback.waitFor();
   assert.equal(await fallback.getAttribute("href"), routerURL);
   assert.equal(await fallback.getAttribute("rel"), "noopener noreferrer");
@@ -312,15 +362,177 @@ try {
     }),
   );
   const rejectedPopup = context.waitForEvent("page");
-  await branch.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   const rejected = await rejectedPopup;
   if (!rejected.isClosed()) await rejected.waitForEvent("close");
-  await branch.getByRole("alert").waitFor();
+  await page
+    .getByRole("region", { name: "Remote access", exact: true })
+    .getByRole("alert")
+    .waitFor();
   await page.unroute("**/api/v1/console/devices/*/open");
   const explicitOpens = opens;
   console.log(
     "Explicit Open and renewal passed with disabled pending certificate, detached opener, no referrer/cookie leakage and rejected-popup cleanup.",
   );
+  await backToDevices();
+  // Device page poller: the same README behaviours as the list poller.
+  const devicePathname = "/api/v1/console/devices";
+  const deviceReads = [];
+  const recordDeviceRead = (request) => {
+    if (new URL(request.url()).pathname === devicePathname)
+      deviceReads.push(request.headers()["x-nethub-background"]);
+  };
+  page.on("request", recordDeviceRead);
+  await openDevicePage(labRow, "Lab gateway");
+  const labId = new URL(page.url()).searchParams.get("device");
+  assert.ok(deviceReads.length >= 1);
+  assert.ok(
+    deviceReads.every((value) => value === undefined),
+    "Initial device page loads must not be background reads",
+  );
+  const deviceRefresh = page.getByRole("button", {
+    name: "Refresh device",
+    exact: true,
+  });
+  // A background poll sets the header and must not drop focus or disable Refresh.
+  await deviceRefresh.focus();
+  const backgroundRead = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === devicePathname &&
+      response.request().headers()["x-nethub-background"] === "1",
+    { timeout: 8000 },
+  );
+  await backgroundRead;
+  assert.equal(await deviceRefresh.isDisabled(), false);
+  assert.ok(
+    await deviceRefresh.evaluate(
+      (element) => element === document.activeElement,
+    ),
+    "Background polling must keep keyboard focus",
+  );
+  // User-initiated reads are not background reads.
+  const userRead = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === devicePathname,
+  );
+  await deviceRefresh.click();
+  assert.equal((await userRead).headers()["x-nethub-background"], undefined);
+  // A slow response spanning a poll tick must not overlap.
+  let activeDeviceRequests = 0;
+  let maximumDeviceRequests = 0;
+  let finishSlowDevice;
+  const slowDevice = new Promise((resolve) => {
+    finishSlowDevice = resolve;
+  });
+  const deviceRoute = /\/api\/v1\/console\/devices(?:\?|$)/;
+  await page.route(deviceRoute, async (route) => {
+    assert.equal(route.request().headers()["x-nethub-background"], "1");
+    activeDeviceRequests++;
+    maximumDeviceRequests = Math.max(
+      maximumDeviceRequests,
+      activeDeviceRequests,
+    );
+    try {
+      const response = await route.fetch();
+      await new Promise((resolve) => setTimeout(resolve, 6500));
+      await route.fulfill({ response });
+    } finally {
+      activeDeviceRequests--;
+      finishSlowDevice();
+    }
+  });
+  await Promise.race([
+    slowDevice,
+    new Promise((_, reject) =>
+      setTimeout(
+        () => reject(new Error("Device page polling timed out")),
+        13000,
+      ),
+    ),
+  ]);
+  assert.equal(maximumDeviceRequests, 1);
+  await page.unroute(deviceRoute);
+  await page.waitForTimeout(300);
+  // Hidden pages pause polling; becoming visible refreshes in the background.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "hidden",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const hiddenDeviceReads = deviceReads.length;
+  await page.waitForTimeout(6500);
+  assert.equal(deviceReads.length, hiddenDeviceReads);
+  const resumedDevice = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === devicePathname,
+    { timeout: 2000 },
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal((await resumedDevice).headers()["x-nethub-background"], "1");
+  // Uppercase ids are accepted and normalised.
+  await page.goto(origin + "/?device=" + labId.toUpperCase());
+  await page
+    .getByRole("heading", { name: "Lab gateway", exact: true })
+    .waitFor();
+  // Unknown ids: not found, then every poll and visibility listener stops.
+  await page.goto(origin + "/?device=00000000-0000-4000-8000-0000000000ff");
+  await page.getByRole("heading", { name: "Device not found" }).waitFor();
+  await page
+    .getByText("not available to your account or does not exist")
+    .waitFor();
+  await page.waitForTimeout(300);
+  const missingReads = deviceReads.length;
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(6500);
+  assert.equal(deviceReads.length, missingReads, "Not-found must stop polling");
+  const retried = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === devicePathname,
+  );
+  await page.getByRole("button", { name: "Check again", exact: true }).click();
+  assert.equal((await retried).headers()["x-nethub-background"], undefined);
+  // Malformed ids never reach the inventory API.
+  const beforeInvalid = deviceReads.length;
+  await page.goto(origin + "/?device=not-a-device-id");
+  await page.getByRole("heading", { name: "Device not found" }).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Check again" }).count(),
+    0,
+  );
+  await page.waitForTimeout(300);
+  assert.equal(deviceReads.length, beforeInvalid);
+  // A bounded search: an endless cursor chain stops with a clear message.
+  let walked = 0;
+  await page.route(deviceRoute, (route) => {
+    walked++;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [],
+        next_cursor: Buffer.from(
+          "00000000-0000-4000-8000-000000000001",
+        ).toString("base64url"),
+      }),
+    });
+  });
+  await page.goto(origin + "/?device=00000000-0000-4000-8000-0000000000fe");
+  await page.getByText("not found in the first 100 pages").waitFor();
+  assert.equal(walked, 100);
+  const stoppedAt = walked;
+  await page.waitForTimeout(5600);
+  assert.equal(walked, stoppedAt, "Walk limit must stop polling");
+  await page.unroute(deviceRoute);
+  page.off("request", recordDeviceRead);
+  await page.goto(origin);
+  await page.getByRole("heading", { name: "Devices", exact: true }).waitFor();
   let maximumInventoryRequests = 0;
   let finishSlowInventory;
   const slowInventory = new Promise((resolve) => {
@@ -387,6 +599,13 @@ try {
     fullPage: true,
   });
   await page.getByRole("button", { name: "Use dark theme" }).click();
+  // Wait for the theme transition guard and any running animation to finish.
+  await page.waitForFunction(
+    () =>
+      document.documentElement.classList.contains("dark") &&
+      !document.documentElement.classList.contains("theme-switching") &&
+      document.getAnimations().length === 0,
+  );
   await page.screenshot({
     path: join(evidence, "devices-dark.png"),
     fullPage: true,
@@ -402,11 +621,12 @@ try {
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await openDevicePage(branchRow, "Branch office");
   let revocations = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/revoke")) revocations++;
   });
-  const revokeButton = branch.getByRole("button", {
+  const revokeButton = page.getByRole("button", {
     name: "Revoke",
     exact: true,
   });
@@ -465,9 +685,7 @@ try {
   await revokeDialog.getByRole("alert").waitFor();
   assert.equal(await revokeDialog.isVisible(), true);
   assert.equal(
-    await branch
-      .getByRole("button", { name: "Open", exact: true })
-      .isDisabled(),
+    await page.getByRole("button", { name: "Open", exact: true }).isDisabled(),
     false,
   );
   await page.unroute("**/api/v1/console/devices/*/revoke");
@@ -475,40 +693,41 @@ try {
     .getByRole("button", { name: "Permanently revoke", exact: true })
     .click();
   await revokeDialog.waitFor({ state: "hidden" });
-  await branch.getByText("Revoked", { exact: true }).first().waitFor();
+  await page
+    .locator(".device-title")
+    .getByText("Revoked", { exact: true })
+    .waitFor();
   assert.equal(
-    await branch
-      .getByRole("button", { name: "Open", exact: true })
-      .isDisabled(),
+    await page.getByRole("button", { name: "Open", exact: true }).isDisabled(),
     true,
   );
   assert.equal(await revokeButton.isDisabled(), true);
   assert.equal(
-    await branch.getByRole("link", { name: "Continue to router" }).count(),
+    await page.getByRole("link", { name: "Continue to router" }).count(),
     0,
   );
   assert.equal(revocations, 2, "Only explicit confirmation may call revoke");
-  await branch
+  await page
     .getByRole("button", { name: "Request disconnect", exact: true })
     .click();
-  await branch
+  await page
     .getByText(
       "Disconnect request pending. Authz has not confirmed heartbeat rejection yet.",
       { exact: true },
     )
     .waitFor();
-  await branch
+  await page
     .getByRole("button", { name: "Retry disconnect request", exact: true })
     .click();
   await page.request.post(origin + "/test/disconnect-armed");
-  await branch
+  await page
     .getByText(
       "Heartbeat rejection ready. Existing streams may continue; this is not a connection-closure receipt.",
       { exact: true },
     )
     .waitFor({ timeout: 8000 });
   assert.equal(
-    await branch
+    await page
       .getByRole("button", { name: "Request disconnect", exact: true })
       .isDisabled(),
     true,
@@ -516,6 +735,12 @@ try {
   console.log(
     "Disconnect UI passed explicit pending retry and polled heartbeat-ready receipt without claiming closed streams.",
   );
+  await page.screenshot({
+    path: join(evidence, "revoked-device.png"),
+    fullPage: true,
+  });
+  await backToDevices();
+  await branchRow.getByText("Revoked", { exact: true }).waitFor();
   await page.screenshot({
     path: join(evidence, "revoked-inventory.png"),
     fullPage: true,

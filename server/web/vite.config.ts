@@ -10,5 +10,7 @@ export default defineConfig({
     outDir: "../internal/webui/dist",
     emptyOutDir: true,
     sourcemap: false,
+    // The CSP has no data: source; fonts must stay separate files.
+    assetsInlineLimit: 0,
   },
 });

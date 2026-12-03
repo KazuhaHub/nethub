@@ -47,7 +47,12 @@ func (h handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+	contentType := mime.TypeByExtension(path.Ext(name))
+	if path.Ext(name) == ".woff2" {
+		// Minimal images (distroless) may have no system MIME table.
+		contentType = "font/woff2"
+	}
+	w.Header().Set("Content-Type", contentType)
 	if strings.HasPrefix(name, "assets/") {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
