@@ -58,3 +58,10 @@ Session lookup locks user then session in separate statements before checking
 current-time expiry; a single UPDATE can evaluate expiry before a blocking lock
 wait. Actual PostgreSQL regressions cover both user-row and session-row waits.
 Every lookup reloads role/disable state; logout deletes the persisted session.
+
+Released migrations are immutable. goose records only the version number, so
+editing a file that a deployed database has already applied makes fresh installs
+and upgraded installs diverge silently. Change the schema with a new numbered
+migration, and add its SHA-256 to `releasedMigrations` in
+`migrations_frozen_test.go` in the same change; `TestReleasedMigrationsAreFrozen`
+fails if a released file is edited, removed or left unlisted.

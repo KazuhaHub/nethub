@@ -16,3 +16,9 @@ RUN apk add --no-cache --upgrade zlib=1.4-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 \
 COPY --from=build /out/gosu /usr/local/bin/gosu
 COPY --from=build /out/licenses /usr/local/share/licenses/nethub-gosu
 RUN test "$(id -u postgres)" = 70 && gosu postgres sh -c 'test "$(id -u)" = 70'
+# Build stamp last, so a new revision does not invalidate the pinned package layers.
+ARG NETHUB_VERSION=dev
+ARG NETHUB_REVISION=
+LABEL org.opencontainers.image.source="https://github.com/KazuhaHub/nethub" \
+      org.opencontainers.image.version="$NETHUB_VERSION" \
+      org.opencontainers.image.revision="$NETHUB_REVISION"

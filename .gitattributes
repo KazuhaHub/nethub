@@ -9,3 +9,6 @@ agents/opnsense/** text=auto eol=lf
 # Preserve evidence checksums and literal unified-diff context across checkouts.
 docs/handoff/evidence/** -text
 docs/handoff/patches/*.patch -text whitespace=-blank-at-eol,-space-before-tab
+
+# Released migrations are frozen by checksum; keep their bytes identical on every checkout.
+server/internal/store/migrations/*.sql text eol=lf

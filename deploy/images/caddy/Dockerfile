@@ -21,3 +21,9 @@ RUN apk add --no-cache --upgrade brotli-libs=1.2.1-r0 curl=8.23.0-r0 libcurl=8.2
     && chmod 0700 /config /config/caddy /data /data/caddy
 COPY --from=build /out/caddy /usr/bin/caddy
 COPY --from=build /out/licenses /usr/share/licenses/nethub-caddy
+# Build stamp last, so a new revision does not invalidate the pinned package layers.
+ARG NETHUB_VERSION=dev
+ARG NETHUB_REVISION=
+LABEL org.opencontainers.image.source="https://github.com/KazuhaHub/nethub" \
+      org.opencontainers.image.version="$NETHUB_VERSION" \
+      org.opencontainers.image.revision="$NETHUB_REVISION"

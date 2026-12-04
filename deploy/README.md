@@ -110,6 +110,33 @@ The design authority remains [DESIGN](../docs/DESIGN.md), with confirmed deploym
 decisions in [the W3 record](../docs/w3-decisions.md). Existing W3 evidence is in
 [the validation record](validation-w3.md); it does not substitute for W4 acceptance.
 
+## Build stamp
+
+Every image and the `nethub` binary carry the version and Git revision they
+were built from. Release builds must pass both; a build without them reports
+`nethub dev` and cannot be traced back to a commit.
+
+```sh
+revision="$(git rev-parse --short=12 HEAD)"
+docker compose build \
+  --build-arg NETHUB_VERSION=2026.49 \
+  --build-arg NETHUB_REVISION="$revision"
+```
+
+`NETHUB_VERSION` is the release name without the tag's `v` prefix (`2026.49`,
+`2026.49.1`). A host binary uses the same values, built from `server/` like the image:
+
+```sh
+cd server
+CGO_ENABLED=0 GOWORK=off GOTOOLCHAIN=local go build -trimpath \
+  -ldflags="-s -w -X main.version=2026.49 -X main.revision=$revision" \
+  -o nethub ./cmd/nethub
+```
+
+Check a running deployment with `nethub version` (prints `nethub 2026.49 (<revision>)`)
+or `docker image inspect -f '{{json .Config.Labels}}' <image>`, which shows the
+`org.opencontainers.image.version` and `org.opencontainers.image.revision` labels.
+
 ## External HTTPS proxy
 
 An existing host reverse proxy can own console HTTPS and its certificates. Use
