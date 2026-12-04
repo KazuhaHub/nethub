@@ -11,6 +11,11 @@ RUN go build -p 2 -trimpath -o /out/frps github.com/fatedier/frp/cmd/frps \
     && cp /usr/local/go/LICENSE /out/licenses/GO-LICENSE
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3
+ARG NETHUB_VERSION=dev
+ARG NETHUB_REVISION=
+LABEL org.opencontainers.image.source="https://github.com/KazuhaHub/nethub" \
+      org.opencontainers.image.version="$NETHUB_VERSION" \
+      org.opencontainers.image.revision="$NETHUB_REVISION"
 ENV TZ=UTC
 COPY --from=build /out/frps /frps
 COPY --from=build /out/licenses /licenses

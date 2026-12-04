@@ -12,7 +12,11 @@ COPY server/go.mod server/go.sum server/.go-version ./
 RUN test "$(go env GOVERSION)" = "go$(cat .go-version)" && go mod download
 COPY server/ ./
 COPY --from=console /src/server/internal/webui/dist ./internal/webui/dist
-RUN go build -p 2 -trimpath -ldflags="-s -w" -o /out/nethub ./cmd/nethub
+ARG NETHUB_VERSION=dev
+ARG NETHUB_REVISION=
+RUN go build -p 2 -trimpath \
+    -ldflags="-s -w -X main.version=$NETHUB_VERSION -X main.revision=$NETHUB_REVISION" \
+    -o /out/nethub ./cmd/nethub
 RUN cp /usr/local/go/LICENSE /out/GO-LICENSE
 RUN set -eu; mkdir -p /out/oidc-licenses; \
     for module in github.com/KazuhaHub/authcore github.com/coreos/go-oidc/v3 github.com/go-jose/go-jose/v4 golang.org/x/oauth2 github.com/fatedier/yamux; do \
@@ -62,6 +66,11 @@ RUN apk add --no-cache --upgrade zlib=1.4-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 \
     && chmod 0700 /out/storage/var/lib/nethub-backups /out/storage/run/nethub-backup
 
 FROM scratch AS backup
+ARG NETHUB_VERSION=dev
+ARG NETHUB_REVISION=
+LABEL org.opencontainers.image.source="https://github.com/KazuhaHub/nethub" \
+      org.opencontainers.image.version="$NETHUB_VERSION" \
+      org.opencontainers.image.revision="$NETHUB_REVISION"
 COPY --from=backup-tools /lib /lib
 COPY --from=backup-tools /usr/lib /usr/lib
 COPY --from=backup-tools /usr/local/lib /usr/local/lib
@@ -86,6 +95,11 @@ CMD ["backup", "serve"]
 HEALTHCHECK --interval=30s --timeout=10s --start-period=11m --retries=3 CMD ["/nethub", "backup", "health"]
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3
+ARG NETHUB_VERSION=dev
+ARG NETHUB_REVISION=
+LABEL org.opencontainers.image.source="https://github.com/KazuhaHub/nethub" \
+      org.opencontainers.image.version="$NETHUB_VERSION" \
+      org.opencontainers.image.revision="$NETHUB_REVISION"
 COPY --from=build /out/nethub /nethub
 COPY LICENSE NOTICE /licenses/
 COPY --from=build /out/GO-LICENSE /licenses/GO-LICENSE

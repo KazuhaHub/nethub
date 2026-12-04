@@ -11,7 +11,11 @@ import (
 	"github.com/KazuhaHub/nethub/server/internal/store"
 )
 
-var version = "dev"
+// version and revision are set at build time with -ldflags -X; see deploy/README.md.
+var (
+	version  = "dev"
+	revision = ""
+)
 
 const usage = `Usage: nethub <command>
 
@@ -44,7 +48,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "version does not accept arguments")
 			return 2
 		}
-		fmt.Fprintln(stdout, "nethub", version)
+		if revision != "" {
+			fmt.Fprintf(stdout, "nethub %s (%s)\n", version, revision)
+		} else {
+			fmt.Fprintln(stdout, "nethub", version)
+		}
 		return 0
 	case "migrate":
 		flags := flag.NewFlagSet("migrate", flag.ContinueOnError)
