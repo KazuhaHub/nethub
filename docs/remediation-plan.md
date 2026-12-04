@@ -39,6 +39,8 @@
 
 结论：生产是**三个来源拼起来的**。镜像来自 2026.48，数据库来自 `feat/relay-ingress`，主机二进制来自 11-22 的某次本地构建。没有任何一个 git 提交能完整描述生产。
 
+**2026-12-03 21:03 PST 升级后（P0-4b）：** 四个镜像 `nethub-release-{runtime,backup,frps,postgres}:2026.49` 和主机二进制都由 `main` 的 `958fdcd`（#309 合入）构建，`nethub version` 输出 `nethub 2026.49 (958fdcd0769122382d4c2df298cd2108308fdd7d)`，镜像带 OCI revision label。数据库仍是 goose 32，迁移没有改动。生产现在可以由一个 git 提交完整描述。过程见 `docs/runbooks/production-upgrade-2026.49.md`。
+
 ### 1.4 生产相关风险（最高优先级）
 
 1. **生产代码可能不在远端。**（2026-12-03 已推送 `feat/relay-ingress`） `feat/relay-ingress` 有 6 个提交从未推送，没有 upstream。其中包括生产修复：`b86e940` 支持独立 relay DNS 和主机 NGINX 入口，`c95eef5` 在未认领任务过期后恢复首次 GUI 签发。提交信息里也写了"production enrollment / HTTP-01 issuance"。这台机器出问题，这些就丢了。
@@ -105,7 +107,7 @@
 | P0-2 | ✅ 把 `feat/relay-ingress` 推到远端 | 已完成 |
 | P0-3 | ✅ 拆开工作区：cron/test/DESIGN 提交为 `033aa83`，UI 重构移到 `feat/console-shell` | 已完成 |
 | P0-4 | ✅ 把 `feat/relay-ingress` 中**除 `033aa83` 以外**的 6 个提交走 PR 合入 `main`，补上 00032；`033aa83` 留在单独分支，等云端反代切换完成后再合 | 已完成：PR #307 于 2026-12-03 合入（含 00032） |
-| P0-4b | 🟡 用这个 `main` 提交重新构建一次，镜像和主机二进制都写入版本号和 revision，下一次生产升级按它部署 | 代码部分已完成：构建参数 `NETHUB_VERSION`/`NETHUB_REVISION` 写入二进制和 OCI label（见 `deploy/README.md` Build stamp）。待做：按书面步骤重建并部署生产，需确认后执行 |
+| P0-4b | ✅ 用这个 `main` 提交重新构建一次，镜像和主机二进制都写入版本号和 revision，下一次生产升级按它部署 | 已完成：构建参数 `NETHUB_VERSION`/`NETHUB_REVISION` 写入二进制和 OCI label（见 `deploy/README.md` Build stamp）。2026-12-03 按 `docs/runbooks/production-upgrade-2026.49.md` 用 `958fdcd` 重建并部署生产，验证通过 |
 | P0-5 | 镜像改成带版本的 tag 或 digest（例如 `ghcr.io/kazuhahub/nethub:<ver>`），compose 引用固定版本。写一页生产升级和回滚手册 | 生产能按 tag 回滚 |
 | P0-6 | ✅ 冻结迁移：加测试校验 00001–00032 的 checksum；规定已发布的迁移不可修改 | 已完成：`store` 包测试 `TestReleasedMigrationsAreFrozen` 校验 00001–00032 的 SHA-256；规则写在 `server/internal/store/README.md`；`.gitattributes` 固定迁移文件为 LF |
 | P0-7 | 确认生产备份可恢复：做一次恢复演练，或者确认最近一次演练的结果 | 有日期和结果 |
