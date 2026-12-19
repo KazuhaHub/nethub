@@ -43,7 +43,7 @@ jobs:
         id: source
         run: python3 agents/opnsense/native_contracts.py prepare --directory .native-evidence
       - name: Execute contracts in isolated FreeBSD
-        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
+        uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915 # v1.6.1
         env:
           NETHUB_NATIVE_MANIFEST_SHA: ${{ steps.source.outputs.manifest_sha }}
         with:
